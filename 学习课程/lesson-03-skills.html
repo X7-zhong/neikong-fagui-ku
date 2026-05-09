@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 3 课：Skills 交互式学习</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #242837;
+    --border: #2d3248;
+    --text: #e4e6ef;
+    --text2: #9298b0;
+    --accent: #7c5cfc;
+    --accent2: #9d7aff;
+    --green: #4ade80;
+    --red: #f87171;
+    --orange: #fb923c;
+    --blue: #60a5fa;
+    --radius: 12px;
+    --shadow: 0 4px 24px rgba(0,0,0,.4);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+  .header {
+    background: linear-gradient(135deg, #1a1d27 0%, #242837 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 24px 32px; text-align: center;
+  }
+  .header h1 { font-size: 28px; background: linear-gradient(135deg, var(--accent2), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .header p { color: var(--text2); margin-top: 4px; font-size: 15px; }
+  .header .badge { display: inline-block; background: var(--accent); color: #fff; padding: 2px 12px; border-radius: 20px; font-size: 12px; margin-top: 8px; }
+  .tabs { display: flex; gap: 0; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+  .tab-btn { flex: 1; padding: 14px 8px; border: none; background: transparent; color: var(--text2); font-size: 14px; cursor: pointer; border-bottom: 2px solid transparent; transition: all .2s; font-weight: 500; }
+  .tab-btn:hover { color: var(--text); background: var(--surface2); }
+  .tab-btn.active { color: var(--accent2); border-bottom-color: var(--accent2); background: rgba(124,92,252,.08); }
+  .container { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .search-box { width: 100%; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-size: 15px; outline: none; transition: border .2s; margin-bottom: 20px; }
+  .search-box:focus { border-color: var(--accent); }
+  .search-box::placeholder { color: var(--text2); }
+  .cat-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .cat-btn { padding: 6px 16px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); color: var(--text2); cursor: pointer; font-size: 13px; transition: all .2s; }
+  .cat-btn:hover { border-color: var(--accent); color: var(--text); }
+  .cat-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .cmd-grid { display: grid; gap: 12px; }
+  .cmd-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; transition: all .2s; cursor: pointer; }
+  .cmd-card:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: var(--shadow); }
+  .cmd-card.hidden { display: none; }
+  .cmd-card .cmd-name { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 16px; font-weight: 600; color: var(--accent2); margin-bottom: 4px; }
+  .cmd-card .cmd-desc { color: var(--text2); font-size: 14px; }
+  .cmd-card .cmd-tags { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .cmd-card .cmd-tags span { font-size: 11px; padding: 2px 10px; border-radius: 10px; background: var(--surface2); color: var(--text2); }
+  .cmd-card .cmd-tags .cat-format { background: rgba(124,92,252,.15); color: var(--accent2); }
+  .cmd-card .cmd-tags .cat-invoke { background: rgba(74,222,128,.15); color: var(--green); }
+  .cmd-card .cmd-tags .cat-variable { background: rgba(251,191,36,.15); color: var(--orange); }
+  .cmd-card .cmd-tags .cat-advanced { background: rgba(96,165,250,.15); color: var(--blue); }
+  .cmd-card .cmd-detail { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--text); font-size: 14px; line-height: 1.7; }
+  .cmd-card .cmd-detail.show { display: block; }
+  .cmd-card .cmd-detail code { background: var(--surface2); padding: 1px 6px; border-radius: 4px; font-size: 13px; font-family: 'SF Mono', 'Fira Code', monospace; color: var(--orange); }
+  .cmd-card .cmd-detail .example { background: var(--surface2); border-radius: 8px; padding: 12px; margin: 8px 0; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 13px; color: var(--green); white-space: pre-wrap; border-left: 3px solid var(--accent); }
+  .quiz-progress { display: flex; gap: 8px; justify-content: center; margin-bottom: 24px; }
+  .quiz-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--surface2); transition: all .3s; border: 2px solid var(--border); }
+  .quiz-dot.active { background: var(--accent); border-color: var(--accent2); box-shadow: 0 0 12px rgba(124,92,252,.4); }
+  .quiz-dot.correct { background: var(--green); border-color: var(--green); }
+  .quiz-dot.wrong { background: var(--red); border-color: var(--red); }
+  .quiz-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 32px; max-width: 600px; margin: 0 auto; }
+  .quiz-q { font-size: 18px; font-weight: 600; margin-bottom: 24px; text-align: center; }
+  .quiz-options { display: flex; flex-direction: column; gap: 10px; }
+  .quiz-opt { padding: 14px 18px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; color: var(--text); cursor: pointer; text-align: left; font-size: 15px; transition: all .2s; }
+  .quiz-opt:hover { border-color: var(--accent); background: rgba(124,92,252,.1); }
+  .quiz-opt.selected { border-color: var(--accent); background: rgba(124,92,252,.15); }
+  .quiz-opt.correct { border-color: var(--green); background: rgba(74,222,128,.1); }
+  .quiz-opt.wrong { border-color: var(--red); background: rgba(248,113,113,.1); }
+  .quiz-opt.disabled { pointer-events: none; opacity: .7; }
+  .quiz-feedback { margin-top: 16px; padding: 12px 16px; border-radius: 10px; font-size: 14px; display: none; }
+  .quiz-feedback.show { display: block; }
+  .quiz-feedback.correct { background: rgba(74,222,128,.1); border: 1px solid rgba(74,222,128,.3); color: var(--green); }
+  .quiz-feedback.wrong { background: rgba(248,113,113,.1); border: 1px solid rgba(248,113,113,.3); color: var(--red); }
+  .quiz-score { text-align: center; font-size: 48px; font-weight: 700; margin: 20px 0; background: linear-gradient(135deg, var(--accent2), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .quiz-next-btn { display: block; margin: 20px auto 0; padding: 12px 32px; background: var(--accent); color: #fff; border: none; border-radius: 10px; font-size: 16px; cursor: pointer; transition: all .2s; }
+  .quiz-next-btn:hover { background: var(--accent2); transform: translateY(-1px); }
+  .quiz-restart-btn { display: block; margin: 12px auto 0; padding: 10px 24px; background: transparent; color: var(--text2); border: 1px solid var(--border); border-radius: 10px; font-size: 14px; cursor: pointer; transition: all .2s; }
+  .quiz-restart-btn:hover { border-color: var(--accent); color: var(--text); }
+  .fc-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 40px 32px; max-width: 500px; margin: 0 auto; text-align: center; min-height: 200px; display: flex; flex-direction: column; justify-content: center; cursor: pointer; transition: all .3s; user-select: none; }
+  .fc-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow); }
+  .fc-card .fc-label { font-size: 13px; color: var(--text2); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 2px; }
+  .fc-card .fc-question { font-size: 22px; font-weight: 600; }
+  .fc-card .fc-answer { font-size: 18px; color: var(--accent2); display: none; }
+  .fc-card .fc-answer.show { display: block; }
+  .fc-card .fc-hint { font-size: 13px; color: var(--text2); margin-top: 20px; }
+  .fc-controls { display: flex; gap: 12px; justify-content: center; margin-top: 20px; }
+  .fc-btn { padding: 10px 28px; border-radius: 10px; border: none; font-size: 15px; cursor: pointer; transition: all .2s; font-weight: 500; }
+  .fc-btn.prev { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+  .fc-btn.prev:hover { border-color: var(--accent); color: var(--text); }
+  .fc-btn.next { background: var(--accent); color: #fff; }
+  .fc-btn.next:hover { background: var(--accent2); transform: translateY(-1px); }
+  .fc-progress { text-align: center; color: var(--text2); font-size: 14px; margin-top: 16px; }
+  .builder-area { display: flex; flex-direction: column; gap: 16px; }
+  .builder-input { width: 100%; padding: 16px; background: #1a1d27; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-size: 16px; font-family: 'SF Mono', 'Fira Code', monospace; outline: none; transition: border .2s; min-height: 60px; }
+  .builder-input:focus { border-color: var(--accent); }
+  .builder-preview { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; min-height: 120px; }
+  .builder-preview .bp-label { font-size: 12px; color: var(--text2); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .builder-preview .bp-content { font-size: 15px; line-height: 1.7; }
+  .builder-preview .bp-content .highlight { color: var(--accent2); font-weight: 600; }
+  .builder-preview .bp-content .code { font-family: monospace; background: var(--surface2); padding: 1px 6px; border-radius: 4px; font-size: 14px; color: var(--orange); }
+  .builder-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .builder-preset-btn { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text2); cursor: pointer; font-size: 13px; transition: all .2s; }
+  .builder-preset-btn:hover { border-color: var(--accent); color: var(--text); }
+  .progress-overall { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 20px; display: flex; align-items: center; gap: 16px; }
+  .progress-bar-wrap { flex: 1; background: var(--surface2); border-radius: 10px; height: 8px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 10px; transition: width .5s ease; width: 0%; }
+  .progress-text { font-size: 14px; color: var(--text2); white-space: nowrap; }
+  @media (max-width: 640px) { .header { padding: 16px; } .header h1 { font-size: 22px; } .tab-btn { font-size: 12px; padding: 12px 4px; } .container { padding: 16px 12px; } .quiz-card { padding: 20px; } .quiz-q { font-size: 16px; } .fc-card { padding: 24px 16px; } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  .fade-in { animation: fadeIn .3s ease; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>⚡ 第 3 课：Skills 技能系统</h1>
+  <p>创建自定义命令 · 掌握 SKILL.md 格式 · 自动化你的工作流</p>
+  <div class="badge">Claude Code 2.1.131 · 2026 年 5 月</div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="browse">📋 概念浏览器</button>
+  <button class="tab-btn" data-tab="quiz">✍️ 测验</button>
+  <button class="tab-btn" data-tab="flashcards">🃏 闪卡</button>
+  <button class="tab-btn" data-tab="builder">🔧 SKILL.md 构建器</button>
+</div>
+
+<div class="container">
+
+  <div class="tab-content active" id="tab-browse">
+    <div class="progress-overall">
+      <span style="font-size:14px;color:var(--text2);">学习进度</span>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progressBar" style="width:0%"></div></div>
+      <span class="progress-text" id="progressText">0 / 0</span>
+    </div>
+    <input type="text" class="search-box" id="cmdSearch" placeholder="搜索技能概念，如 frontmatter、$ARGUMENTS..." autocomplete="off">
+    <div class="cat-filters">
+      <button class="cat-btn active" data-cat="all">全部</button>
+      <button class="cat-btn" data-cat="format">📄 SKILL.md 格式</button>
+      <button class="cat-btn" data-cat="invoke">🔄 调用方式</button>
+      <button class="cat-btn" data-cat="variable">🔤 变量系统</button>
+      <button class="cat-btn" data-cat="advanced">🚀 进阶技巧</button>
+    </div>
+    <div class="cmd-grid" id="cmdGrid"></div>
+  </div>
+
+  <div class="tab-content" id="tab-quiz"><div id="quizArea"></div></div>
+  <div class="tab-content" id="tab-flashcards"><div id="fcArea"></div></div>
+
+  <div class="tab-content" id="tab-builder">
+    <p style="color:var(--text2);margin-bottom:16px;">选择一个预设模板，或自己写 SKILL.md，实时预览效果。</p>
+    <div class="builder-presets">
+      <button class="builder-preset-btn" data-preset="deploy">部署脚本</button>
+      <button class="builder-preset-btn" data-preset="review">代码审查</button>
+      <button class="builder-preset-btn" data-preset="refactor">重构助手</button>
+      <button class="builder-preset-btn" data-preset="minimal">最小模板</button>
+    </div>
+    <div class="builder-area">
+      <textarea class="builder-input" id="builderInput" rows="10" spellcheck="false"></textarea>
+      <div class="builder-preview">
+        <div class="bp-label">📦 命令预览</div>
+        <div class="bp-content" id="builderPreview">选择一个预设...</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const COMMANDS = [
+  // SKILL.md 格式
+  { name: "SKILL.md 结构", desc: "自定义命令的定义文件，取代旧版 .claude/commands/", cat: "format", detail: "位于 <code>.claude/skills/&lt;命令名&gt;/SKILL.md</code>。包含 YAML frontmatter（元数据）和 Markdown 正文（指令）。是 v2.1.0+ 推荐的自定义命令方式。", example: ".claude/skills/commit/SKILL.md\n.claude/skills/deploy/SKILL.md\n.claude/skills/review/SKILL.md" },
+  { name: "Frontmatter 字段", desc: "SKILL.md 顶部的 YAML 元数据", cat: "format", detail: "用 <code>---</code> 包裹的 YAML 块。核心字段：<code>name</code>（命令名）、<code>description</code>（描述）、<code>allowed-tools</code>（允许的工具）、<code>argument-hint</code>（参数提示）、<code>disable-model-invocation</code>（禁止 AI 自动调用）、<code>user-invocable</code>（仅限用户调用）。", example: "---\nname: deploy\ndescription: 部署到生产环境\ndisable-model-invocation: true\nallowed-tools: Bash(npm *)\n---" },
+  { name: "name 字段", desc: "定义技能的名称，也是 / 命令名", cat: "format", detail: "SKILL.md 中的 <code>name</code> 字段决定命令名。例如 <code>name: deploy</code> 意味着可以通过 <code>/deploy</code> 调用。目录名和 name 字段应保持一致。", example: "name: commit   # 可以通过 /commit 调用" },
+  { name: "description 字段", desc: "简短描述命令的作用", cat: "format", detail: "出现在 <code>/help</code> 列表和自动补全中。应当用一句话清晰描述这个技能的功能。CLAUDE.md 中注册的技能会自动出现在 <code>/help</code> 中。", example: "description: 基于当前 git 变更创建规范的提交" },
+  { name: "allowed-tools 字段", desc: "限制技能可使用的工具", cat: "format", detail: "可以精确控制技能能调用哪些工具。格式：<code>ToolName(args_pattern)</code>。多个工具用逗号分隔。不设置则允许所有工具。", example: "allowed-tools: Read, Grep, Bash(git *)\n# 只允许 Read、Grep 和 git 相关的 Bash 命令" },
+  { name: "argument-hint 字段", desc: "提示用户输入参数格式", cat: "format", detail: "当用户输入 <code>/技能名</code> 后，提示用户应该输入什么参数。帮助用户正确使用自定义命令。", example: "argument-hint: [commit-message]\n# 用户输入 /commit 后提示 [commit-message]" },
+  // 调用方式
+  { name: "用户调用 (user-invocable)", desc: "仅限用户手动调用 /命令", cat: "invoke", detail: "设置 <code>user-invocable: true</code> 后，AI 不会自动调用该技能，只有用户通过 <code>/命令</code> 触发。适合需要明确用户意图的操作。", example: "---\nuser-invocable: true\n---" },
+  { name: "AI 自动调用 (disable-model-invocation)", desc: "禁止 AI 在不提示时调用", cat: "invoke", detail: "设置 <code>disable-model-invocation: true</code> 可阻止 Claude 自主调用（但仍可在用户要求时调用）。适合破坏性操作。注意：旧版字段不再推荐使用。", example: "---\ndisable-model-invocation: true\nallowed-tools: Bash(rm *, git push *)\n---" },
+  { name: "渐进式暴露 (3 级)", desc: "Skill 的三种暴露级别", cat: "invoke", detail: "<strong>Level 1 - 仅用户：</strong><code>user-invocable: true</code>，仅在用户键入 <code>/</code> 时显示。<strong>Level 2 - AI 辅助：</strong>默认，AI 可主动建议但需确认。<strong>Level 3 - 完全自动：</strong>AI 可在适当时机自动调用。", example: "Level 1: user-invocable: true\nLevel 2: （默认，不设置）\nLevel 3: （默认，不加限制）" },
+  { name: "在 CLAUDE.md 中注册", desc: "让自定义命令出现在 /help 中", cat: "invoke", detail: "在项目的 CLAUDE.md 中引用技能，可以让它出现在 <code>/help</code> 和自动补全中。CLAUDE.md 中描述的 Skills 会被自动索引。", example: "# 在 CLAUDE.md 中添加\n参见 .claude/skills/deploy/SKILL.md" },
+  // 变量系统
+  { name: "$ARGUMENTS 变量", desc: "获取用户输入的所有参数", cat: "variable", detail: "当用户输入 <code>/技能名 参数1 参数2</code> 时，<code>$ARGUMENTS</code> 包含 <code>参数1 参数2</code>。在 SKILL.md 正文中使用。", example: "## 任务\n根据以下参数创建提交：$ARGUMENTS" },
+  { name: "$ALL 变量", desc: "获取所有参数的另一种方式", cat: "variable", detail: "功能同 <code>$ARGUMENTS</code>，获取用户输入的全部参数文本。二者可以互换使用。", example: "上下文：$ALL" },
+  { name: "!`command` 动态注入", desc: "在 SKILL.md 中执行 shell 命令", cat: "variable", detail: "Backtick 内嵌 shell 命令，在技能被调用时执行并将输出注入到提示词中。例如 <code>!\`git status\`</code> 在技能调用时获取当前 git 状态。自动注入上下文。", example: "## 上下文\n- 当前分支：!\`git branch --show-current\`\n- 未提交变更：!\`git diff --stat\`" },
+  { name: "参数透传", desc: "将用户参数传递给子命令", cat: "variable", detail: "结合 <code>$ARGUMENTS</code> 和 <code>allowed-tools</code>，可以将用户的参数直接传递给底层工具或命令。", example: "allowed-tools: Bash(git *)\n## 任务\n执行 git 命令：git $ARGUMENTS" },
+  // 进阶技巧
+  { name: "注册内置命令", desc: "覆盖或扩展现有命令", cat: "advanced", detail: "可以通过 skill 覆盖内置命令的行为。例如创建自己的 <code>/compact</code> 版本，添加自定义逻辑后再调用原版。", example: ".claude/skills/compact/SKILL.md 中的自定义实现" },
+  { name: "Bundled Skills", desc: "项目模板自带的技能包", cat: "advanced", detail: "一些项目模板（如 create-react-app、Next.js 模板）会自带预配置的 skill。这些 skill 放在项目 <code>.claude/skills/</code> 目录中。", example: "node_modules/.claude/skills/\n├── test/SKILL.md\n└── build/SKILL.md" },
+  { name: "Skill 调试", desc: "测试和调试自定义技能", cat: "advanced", detail: "用 <code>/doctor</code> 检查技能配置是否正确。技能未显示时检查：目录名是否匹配 name 字段、YAML 格式是否正确、SKILL.md 是否存在。", example: "/doctor\n# 检查技能配置\n.claude/skills/<name>/SKILL.md" },
+  { name: "多步骤 Skills", desc: "在 SKILL.md 中编排工作流", cat: "advanced", detail: "SKILL.md 正文可以包含多步骤指令，Claude 会逐步执行。支持条件判断和循环逻辑，通过自然语言描述。", example: "# 部署流程\n## 步骤\n1. 运行测试（如果失败则终止）\n2. 构建应用\n3. 推送到服务器\n4. 验证部署状态" },
+];
+
+const QUIZ = [
+  { q: "SKILL.md 文件存放在哪个目录？", options: [".claude/commands/", ".claude/skills/<name>/", ".claude/skills/", "skills/"], answer: 1 },
+  { q: "哪个字段可以阻止 AI 自动调用技能？", options: ["user-invocable: true", "disable-model-invocation: true", "manual-only: true", "ai-invocable: false"], answer: 1 },
+  { q: "SKILL.md 的元数据使用什么格式？", options: ["JSON", "YAML", "TOML", "INI"], answer: 1 },
+  { q: "哪个变量可以获取用户输入的所有参数？", options: ["$PARAMS", "$ARGS", "$ARGUMENTS", "$INPUT"], answer: 2 },
+  { q: "SKILL.md 中用什么语法可以动态注入 shell 命令输出？", options: ["$(command)", "!`command`", "{{command}}", "`command`"], answer: 1 },
+  { q: "name 字段的值决定了什么？", options: ["文件名", "/ 命令名", "显示顺序", "优先级"], answer: 1 },
+  { q: "allowed-tools: Bash(git *) 表示什么？", options: ["允许所有 Bash 命令", "只允许 git 开头的命令", "禁止 git 命令", "允许 git 安装"], answer: 1 },
+  { q: "哪个字段用于提示用户输入参数的格式？", options: ["argument-hint", "args-hint", "param-hint", "usage"], answer: 0 },
+  { q: "Level 1 渐进式暴露对应哪个设置？", options: ["user-invocable: true", "disable-model-invocation: true", "不设置任何字段", "expose-level: 1"], answer: 0 },
+  { q: "Claude 2.1.0 之前自定义命令存放在哪里？", options: [".claude/skills/", ".claude/commands/", "custom/", "scripts/"], answer: 1 },
+  { q: "哪些 pre-commit 检查会涉及技能文件？", options: ["markdown-lint", "cross-references", "mermaid-syntax", "以上都是"], answer: 3 },
+  { q: "$ALL 和 $ARGUMENTS 的关系是什么？", options: ["$ALL 包含更多", "功能相同", "$ARGUMENTS 包含更多", "完全不相关"], answer: 1 },
+  { q: "哪个命令可以检查技能配置是否正确？", options: ["/check", "/doctor", "/status", "/verify"], answer: 1 },
+  { q: "skill 可以使用什么技术来编排多步骤工作流？", options: ["Python 脚本", "自然语言指令", "JSON 配置", "Shell 别名"], answer: 1 },
+  { q: "description 字段的作用是什么？", options: ["显示在 /help 中", "定义命令逻辑", "设置权限", "控制超时"], answer: 0 },
+];
+
+const FLASHCARDS = [
+  { q: "SKILL.md 的存放路径", a: ".claude/skills/<name>/SKILL.md" },
+  { q: "禁止 AI 自动调用的字段", a: "disable-model-invocation: true" },
+  { q: "仅限用户调用的字段", a: "user-invocable: true" },
+  { q: "获取全部参数的变量", a: "$ARGUMENTS" },
+  { q: "动态注入 shell 输出的语法", a: "!`command`" },
+  { q: "SKILL.md 元数据格式", a: "YAML frontmatter" },
+  { q: "限制可用工具的字段", a: "allowed-tools" },
+  { q: "提示参数格式的字段", a: "argument-hint" },
+  { q: "渐进式暴露的 3 个级别", a: "仅用户 → AI 辅助 → 完全自动" },
+  { q: "旧的命令存放目录", a: ".claude/commands/" },
+  { q: "调试技能的检查命令", a: "/doctor" },
+  { q: "定义命令名称的字段", a: "name" },
+  { q: "描述命令作用的字段", a: "description" },
+  { q: "也获取全部参数的变量", a: "$ALL" },
+  { q: "多步骤技能靠什么编排", a: "自然语言指令" },
+  { q: "技能出现在 /help 的方式", a: "在 CLAUDE.md 中注册" },
+  { q: "项目模板自带的技能", a: "Bundled Skills" },
+  { q: "覆盖内置命令的方式", a: "创建同名 skill" },
+  { q: "Level 2 暴露级别", a: "AI 可建议但需确认（默认）" },
+  { q: "Level 3 暴露级别", a: "AI 可在适当时机自动调用" },
+];
+
+const PRESETS = {
+  deploy: `---
+name: deploy
+description: 部署应用到生产环境
+disable-model-invocation: true
+allowed-tools: Bash(npm *, git *)
+argument-hint: [environment]
+---
+
+# 部署流程
+
+请按以下步骤执行部署：
+
+## 步骤
+
+1. 运行测试：npm test
+2. 构建：npm run build
+3. 提交代码：git add -A && git commit -m "chore: release"
+4. 推送：git push
+5. 部署到 $ARGUMENTS 环境
+6. 验证部署状态`,
+
+  review: `---
+name: review
+description: 审查当前分支的代码变更
+allowed-tools: Read, Grep, Bash(git *)
+argument-hint: [optional-focus-area]
+---
+
+# 代码审查
+
+## 上下文
+
+- 当前分支：!\`git branch --show-current\`
+- 变更文件：!\`git diff --name-only HEAD\`
+- 变更统计：!\`git diff --stat HEAD\`
+
+## 审查重点
+
+1. 逻辑正确性
+2. 性能影响
+3. 安全隐患
+4. 代码风格
+5. 测试覆盖
+
+## 输出
+
+逐文件输出审查意见。$ARGUMENTS`,
+
+  refactor: `---
+name: refactor
+description: 重构指定模块
+allowed-tools: Read, Edit, Grep, Bash
+argument-hint: [module-name]
+---
+
+# 重构助手
+
+## 上下文
+
+目标模块：$ARGUMENTS
+
+## 任务
+
+1. 分析当前模块结构和职责
+2. 识别重复代码和反模式
+3. 提出重构方案
+4. 逐步实施重构
+5. 确保所有测试通过
+
+## 约束
+
+- 保持公开 API 不变
+- 添加必要的注释
+- 更新相关测试`,
+
+  minimal: `---
+name: my-skill
+description: 描述你的技能
+allowed-tools: Read, Grep
+argument-hint: [optional-args]
+---
+
+# 技能标题
+
+## 上下文
+
+## 指令
+
+1. 第一步：$ARGUMENTS
+2. 第二步
+3. 第三步`
+};
+
+// ========== STATE ==========
+let studiedSet = new Set();
+let currentCat = 'all';
+let quizState = { current: 0, score: 0, answered: false, results: [] };
+let fcState = { current: 0, flipped: false };
+
+function renderCommands() {
+  const grid = document.getElementById('cmdGrid');
+  const search = document.getElementById('cmdSearch').value.toLowerCase();
+  let filtered = COMMANDS.filter(c => {
+    if (currentCat !== 'all' && c.cat !== currentCat) return false;
+    if (search && !c.name.toLowerCase().includes(search) && !c.desc.toLowerCase().includes(search)) return false;
+    return true;
+  });
+  grid.innerHTML = filtered.map(c => `
+    <div class="cmd-card fade-in" data-name="${c.name}" onclick="toggleDetail(this)">
+      <div class="cmd-name">${c.name}</div>
+      <div class="cmd-desc">${c.desc}</div>
+      <div class="cmd-tags"><span class="cat-${c.cat}">${catLabel(c.cat)}</span></div>
+      <div class="cmd-detail">
+        ${c.detail}
+        ${c.example ? `<div class="example">${c.example}</div>` : ''}
+        <button class="quiz-restart-btn" style="margin:8px 0 0;display:inline-block;padding:4px 16px;font-size:12px;" onclick="event.stopPropagation();markStudied('${c.name}')">✅ 标记为已学</button>
+      </div>
+    </div>
+  `).join('');
+  updateProgress();
+}
+
+function catLabel(cat) {
+  const m = { format: '📄 SKILL.md 格式', invoke: '🔄 调用方式', variable: '🔤 变量系统', advanced: '🚀 进阶技巧' };
+  return m[cat] || cat;
+}
+
+function toggleDetail(el) {
+  const detail = el.querySelector('.cmd-detail');
+  const isOpen = detail.classList.contains('show');
+  document.querySelectorAll('.cmd-detail.show').forEach(d => d.classList.remove('show'));
+  if (!isOpen) { detail.classList.add('show'); markStudied(el.dataset.name, true); }
+}
+
+function markStudied(name, silent) { studiedSet.add(name); updateProgress(); }
+
+function updateProgress() {
+  const total = COMMANDS.length;
+  const done = studiedSet.size;
+  document.getElementById('progressBar').style.width = Math.min(100, Math.round((done / total) * 100)) + '%';
+  document.getElementById('progressText').textContent = done + ' / ' + total;
+}
+
+function renderQuiz() {
+  const area = document.getElementById('quizArea');
+  const s = quizState;
+  if (s.current >= QUIZ.length) {
+    const pct = Math.round((s.score / QUIZ.length) * 100);
+    area.innerHTML = `
+      <div class="quiz-card fade-in" style="text-align:center;">
+        <div style="font-size:24px;margin-bottom:8px;">🎉</div>
+        <div class="quiz-score">${s.score} / ${QUIZ.length}</div>
+        <div style="color:var(--text2);font-size:16px;margin-bottom:8px;">正确率 ${pct}%</div>
+        ${pct === 100 ? '<p style="color:var(--green);">完美！你已经完全掌握了 Skills！</p>' : pct >= 70 ? '<p style="color:var(--accent2);">很好！再复习一下薄弱的地方吧。</p>' : '<p style="color:var(--orange);">继续加油，多看看概念浏览器里的内容。</p>'}
+        <button class="quiz-next-btn" onclick="resetQuiz()">🔄 重新测试</button>
+      </div>`;
+    return;
+  }
+  const q = QUIZ[s.current];
+  area.innerHTML = `
+    <div class="quiz-progress">${QUIZ.map((_, i) => `<div class="quiz-dot ${i === s.current ? 'active' : s.results[i] === true ? 'correct' : s.results[i] === false ? 'wrong' : ''}"></div>`).join('')}</div>
+    <div class="quiz-card fade-in">
+      <div style="text-align:center;color:var(--text2);font-size:13px;margin-bottom:8px;">第 ${s.current+1} / ${QUIZ.length} 题</div>
+      <div class="quiz-q">${q.q}</div>
+      <div class="quiz-options" id="quizOptions">${q.options.map((opt, i) => `<button class="quiz-opt" data-idx="${i}" onclick="answerQuiz(${i})">${opt}</button>`).join('')}</div>
+      <div class="quiz-feedback" id="quizFeedback"></div>
+      <button class="quiz-next-btn" id="quizNextBtn" style="display:none;" onclick="nextQuiz()">下一题 →</button>
+    </div>`;
+}
+
+function answerQuiz(idx) {
+  const s = quizState; if (s.answered) return;
+  s.answered = true;
+  const q = QUIZ[s.current];
+  document.querySelectorAll('.quiz-opt').forEach((el, i) => {
+    el.classList.add('disabled');
+    if (i === q.answer) el.classList.add('correct');
+    if (i === idx && idx !== q.answer) el.classList.add('wrong');
+    if (i === idx) el.classList.add('selected');
+  });
+  const fb = document.getElementById('quizFeedback');
+  if (idx === q.answer) { s.score++; s.results[s.current] = true; fb.className = 'quiz-feedback show correct'; fb.textContent = '✅ 正确！'; }
+  else { s.results[s.current] = false; fb.className = 'quiz-feedback show wrong'; fb.textContent = '❌ 正确答案是：' + q.options[q.answer]; }
+  document.getElementById('quizNextBtn').style.display = 'block';
+  updateProgress();
+}
+function nextQuiz() { quizState.current++; quizState.answered = false; renderQuiz(); }
+function resetQuiz() { quizState = { current: 0, score: 0, answered: false, results: [] }; renderQuiz(); }
+
+function renderFlashcards() {
+  const s = fcState;
+  const fc = FLASHCARDS[s.current];
+  document.getElementById('fcArea').innerHTML = `
+    <div class="fc-card" onclick="flipCard()">
+      <div class="fc-label">${s.flipped ? '答案' : '问题'}</div>
+      <div class="fc-question">${s.flipped ? '' : fc.q}</div>
+      <div class="fc-answer ${s.flipped ? 'show' : ''}">${s.flipped ? fc.a : ''}</div>
+      <div class="fc-hint">${s.flipped ? '点击回到问题' : '点击翻转卡片'}</div>
+    </div>
+    <div class="fc-controls">
+      <button class="fc-btn prev" onclick="prevCard()">← 上一张</button>
+      <button class="fc-btn next" onclick="nextCard()">下一张 →</button>
+    </div>
+    <div class="fc-progress">${s.current + 1} / ${FLASHCARDS.length}</div>`;
+}
+function flipCard() { fcState.flipped = !fcState.flipped; renderFlashcards(); }
+function nextCard() { if (fcState.current < FLASHCARDS.length - 1) fcState.current++; else fcState.current = 0; fcState.flipped = false; renderFlashcards(); }
+function prevCard() { if (fcState.current > 0) fcState.current--; else fcState.current = FLASHCARDS.length - 1; fcState.flipped = false; renderFlashcards(); }
+
+function renderBuilder(preset) {
+  const input = document.getElementById('builderInput');
+  const preview = document.getElementById('builderPreview');
+  input.value = PRESETS[preset] || preset;
+  const text = input.value;
+  let html = '';
+  const nameMatch = text.match(/name:\s*(\S+)/);
+  const descMatch = text.match(/description:\s*(.+)/);
+  const toolsMatch = text.match(/allowed-tools:\s*(.+)/);
+  const disableMatch = text.match(/disable-model-invocation:\s*(true)/);
+  const hasBang = text.includes('!`');
+  const userInv = text.includes('user-invocable: true');
+  if (nameMatch) html += `<div>命令名称：<span class="highlight">/${nameMatch[1]}</span></div>`;
+  if (descMatch) html += `<div style="margin-top:4px;color:var(--text2);">${descMatch[1]}</div>`;
+  if (toolsMatch) html += `<div style="margin-top:4px;"><span class="code">allowed-tools:</span> ${toolsMatch[1]}</div>`;
+  if (disableMatch) html += `<div style="margin-top:4px;color:var(--orange);">⚠️ Claude 无法自动调用此命令</div>`;
+  if (userInv) html += `<div style="margin-top:4px;color:var(--blue);">👤 仅限用户手动调用</div>`;
+  if (hasBang) html += `<div style="margin-top:4px;color:var(--green);">⚡ 包含动态上下文注入</div>`;
+  if (!nameMatch) html = '<span style="color:var(--text2);">输入 frontmatter 即可预览</span>';
+  preview.innerHTML = html || '<span style="color:var(--text2);">输入 SKILL.md 内容即可预览</span>';
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'quiz') renderQuiz();
+    if (btn.dataset.tab === 'flashcards') renderFlashcards();
+    if (btn.dataset.tab === 'builder') renderBuilder('minimal');
+  });
+});
+document.getElementById('cmdSearch').addEventListener('input', renderCommands);
+document.querySelectorAll('.cat-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentCat = btn.dataset.cat;
+    renderCommands();
+  });
+});
+document.getElementById('builderInput').addEventListener('input', () => renderBuilder(document.getElementById('builderInput').value));
+document.querySelectorAll('.builder-preset-btn').forEach(btn => { btn.addEventListener('click', () => renderBuilder(btn.dataset.preset)); });
+
+renderCommands();
+</script>
+</body>
+</html>

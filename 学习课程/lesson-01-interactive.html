@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 1 课：Slash Commands 交互式学习</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #242837;
+    --border: #2d3248;
+    --text: #e4e6ef;
+    --text2: #9298b0;
+    --accent: #7c5cfc;
+    --accent2: #9d7aff;
+    --green: #4ade80;
+    --red: #f87171;
+    --orange: #fb923c;
+    --blue: #60a5fa;
+    --radius: 12px;
+    --shadow: 0 4px 24px rgba(0,0,0,.4);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* Header */
+  .header {
+    background: linear-gradient(135deg, #1a1d27 0%, #242837 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 24px 32px;
+    text-align: center;
+  }
+  .header h1 { font-size: 28px; background: linear-gradient(135deg, var(--accent2), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .header p { color: var(--text2); margin-top: 4px; font-size: 15px; }
+  .header .badge { display: inline-block; background: var(--accent); color: #fff; padding: 2px 12px; border-radius: 20px; font-size: 12px; margin-top: 8px; }
+
+  /* Tabs */
+  .tabs {
+    display: flex; gap: 0; background: var(--surface); border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .tab-btn {
+    flex: 1; padding: 14px 8px; border: none; background: transparent; color: var(--text2);
+    font-size: 14px; cursor: pointer; border-bottom: 2px solid transparent;
+    transition: all .2s; font-weight: 500;
+  }
+  .tab-btn:hover { color: var(--text); background: var(--surface2); }
+  .tab-btn.active { color: var(--accent2); border-bottom-color: var(--accent2); background: rgba(124,92,252,.08); }
+
+  /* Main container */
+  .container { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+
+  /* Tab Content */
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* Search */
+  .search-box {
+    width: 100%; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text); font-size: 15px; outline: none;
+    transition: border .2s; margin-bottom: 20px;
+  }
+  .search-box:focus { border-color: var(--accent); }
+  .search-box::placeholder { color: var(--text2); }
+
+  /* Category filters */
+  .cat-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .cat-btn {
+    padding: 6px 16px; border-radius: 20px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text2); cursor: pointer; font-size: 13px;
+    transition: all .2s;
+  }
+  .cat-btn:hover { border-color: var(--accent); color: var(--text); }
+  .cat-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* Command card grid */
+  .cmd-grid { display: grid; gap: 12px; }
+  .cmd-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 20px; transition: all .2s; cursor: pointer;
+  }
+  .cmd-card:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: var(--shadow); }
+  .cmd-card.hidden { display: none; }
+  .cmd-card .cmd-name {
+    font-family: 'SF Mono', 'Fira Code', monospace; font-size: 16px; font-weight: 600;
+    color: var(--accent2); margin-bottom: 4px;
+  }
+  .cmd-card .cmd-desc { color: var(--text2); font-size: 14px; }
+  .cmd-card .cmd-tags { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .cmd-card .cmd-tags span {
+    font-size: 11px; padding: 2px 10px; border-radius: 10px;
+    background: var(--surface2); color: var(--text2);
+  }
+  .cmd-card .cmd-tags .cat-daily { background: rgba(74,222,128,.15); color: var(--green); }
+  .cmd-card .cmd-tags .cat-chat { background: rgba(96,165,250,.15); color: var(--blue); }
+  .cmd-card .cmd-tags .cat-file { background: rgba(251,191,36,.15); color: var(--orange); }
+  .cmd-card .cmd-tags .cat-undo { background: rgba(248,113,113,.15); color: var(--red); }
+  .cmd-card .cmd-tags .cat-adv { background: rgba(124,92,252,.15); color: var(--accent2); }
+  .cmd-card .cmd-detail {
+    display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+    color: var(--text); font-size: 14px; line-height: 1.7;
+  }
+  .cmd-card .cmd-detail.show { display: block; }
+  .cmd-card .cmd-detail code {
+    background: var(--surface2); padding: 1px 6px; border-radius: 4px; font-size: 13px;
+    font-family: 'SF Mono', 'Fira Code', monospace; color: var(--orange);
+  }
+  .cmd-card .cmd-detail .example {
+    background: var(--surface2); border-radius: 8px; padding: 12px; margin: 8px 0;
+    font-family: 'SF Mono', 'Fira Code', monospace; font-size: 13px; color: var(--green);
+    white-space: pre-wrap; border-left: 3px solid var(--accent);
+  }
+
+  /* Quiz */
+  .quiz-progress {
+    display: flex; gap: 8px; justify-content: center; margin-bottom: 24px;
+  }
+  .quiz-dot {
+    width: 12px; height: 12px; border-radius: 50%; background: var(--surface2);
+    transition: all .3s; border: 2px solid var(--border);
+  }
+  .quiz-dot.active { background: var(--accent); border-color: var(--accent2); box-shadow: 0 0 12px rgba(124,92,252,.4); }
+  .quiz-dot.correct { background: var(--green); border-color: var(--green); }
+  .quiz-dot.wrong { background: var(--red); border-color: var(--red); }
+
+  .quiz-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 32px; max-width: 600px; margin: 0 auto;
+  }
+  .quiz-q { font-size: 18px; font-weight: 600; margin-bottom: 24px; text-align: center; }
+  .quiz-options { display: flex; flex-direction: column; gap: 10px; }
+  .quiz-opt {
+    padding: 14px 18px; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; color: var(--text); cursor: pointer; text-align: left;
+    font-size: 15px; transition: all .2s;
+  }
+  .quiz-opt:hover { border-color: var(--accent); background: rgba(124,92,252,.1); }
+  .quiz-opt.selected { border-color: var(--accent); background: rgba(124,92,252,.15); }
+  .quiz-opt.correct { border-color: var(--green); background: rgba(74,222,128,.1); }
+  .quiz-opt.wrong { border-color: var(--red); background: rgba(248,113,113,.1); }
+  .quiz-opt.disabled { pointer-events: none; opacity: .7; }
+  .quiz-feedback {
+    margin-top: 16px; padding: 12px 16px; border-radius: 10px; font-size: 14px;
+    display: none;
+  }
+  .quiz-feedback.show { display: block; }
+  .quiz-feedback.correct { background: rgba(74,222,128,.1); border: 1px solid rgba(74,222,128,.3); color: var(--green); }
+  .quiz-feedback.wrong { background: rgba(248,113,113,.1); border: 1px solid rgba(248,113,113,.3); color: var(--red); }
+  .quiz-score {
+    text-align: center; font-size: 48px; font-weight: 700; margin: 20px 0;
+    background: linear-gradient(135deg, var(--accent2), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .quiz-next-btn {
+    display: block; margin: 20px auto 0; padding: 12px 32px;
+    background: var(--accent); color: #fff; border: none; border-radius: 10px;
+    font-size: 16px; cursor: pointer; transition: all .2s;
+  }
+  .quiz-next-btn:hover { background: var(--accent2); transform: translateY(-1px); }
+  .quiz-restart-btn {
+    display: block; margin: 12px auto 0; padding: 10px 24px;
+    background: transparent; color: var(--text2); border: 1px solid var(--border); border-radius: 10px;
+    font-size: 14px; cursor: pointer; transition: all .2s;
+  }
+  .quiz-restart-btn:hover { border-color: var(--accent); color: var(--text); }
+
+  /* Flashcards */
+  .fc-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 40px 32px; max-width: 500px; margin: 0 auto; text-align: center; min-height: 200px;
+    display: flex; flex-direction: column; justify-content: center; cursor: pointer;
+    transition: all .3s; user-select: none;
+  }
+  .fc-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow); }
+  .fc-card .fc-label { font-size: 13px; color: var(--text2); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 2px; }
+  .fc-card .fc-question { font-size: 22px; font-weight: 600; }
+  .fc-card .fc-answer { font-size: 18px; color: var(--accent2); display: none; }
+  .fc-card .fc-answer.show { display: block; }
+  .fc-card .fc-hint { font-size: 13px; color: var(--text2); margin-top: 20px; }
+  .fc-controls { display: flex; gap: 12px; justify-content: center; margin-top: 20px; }
+  .fc-btn {
+    padding: 10px 28px; border-radius: 10px; border: none; font-size: 15px; cursor: pointer;
+    transition: all .2s; font-weight: 500;
+  }
+  .fc-btn.prev { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+  .fc-btn.prev:hover { border-color: var(--accent); color: var(--text); }
+  .fc-btn.next { background: var(--accent); color: #fff; }
+  .fc-btn.next:hover { background: var(--accent2); transform: translateY(-1px); }
+  .fc-progress { text-align: center; color: var(--text2); font-size: 14px; margin-top: 16px; }
+
+  /* Builder */
+  .builder-area { display: flex; flex-direction: column; gap: 16px; }
+  .builder-input {
+    width: 100%; padding: 16px; background: #1a1d27; border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text); font-size: 18px;
+    font-family: 'SF Mono', 'Fira Code', monospace; outline: none;
+    transition: border .2s; min-height: 60px;
+  }
+  .builder-input:focus { border-color: var(--accent); }
+  .builder-preview {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 24px; min-height: 120px;
+  }
+  .builder-preview .bp-label { font-size: 12px; color: var(--text2); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .builder-preview .bp-content { font-size: 15px; line-height: 1.7; }
+  .builder-preview .bp-content .highlight { color: var(--accent2); font-weight: 600; }
+  .builder-preview .bp-content .code { font-family: monospace; background: var(--surface2); padding: 1px 6px; border-radius: 4px; font-size: 14px; color: var(--orange); }
+  .builder-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .builder-preset-btn {
+    padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text2); cursor: pointer; font-size: 13px; transition: all .2s;
+  }
+  .builder-preset-btn:hover { border-color: var(--accent); color: var(--text); }
+
+  /* Progress */
+  .progress-overall {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 20px; margin-bottom: 20px; display: flex; align-items: center; gap: 16px;
+  }
+  .progress-bar-wrap { flex: 1; background: var(--surface2); border-radius: 10px; height: 8px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 10px; transition: width .5s ease; width: 0%; }
+  .progress-text { font-size: 14px; color: var(--text2); white-space: nowrap; }
+
+  /* Responsive */
+  @media (max-width: 640px) {
+    .header { padding: 16px; }
+    .header h1 { font-size: 22px; }
+    .tab-btn { font-size: 12px; padding: 12px 4px; }
+    .container { padding: 16px 12px; }
+    .quiz-card { padding: 20px; }
+    .quiz-q { font-size: 16px; }
+    .fc-card { padding: 24px 16px; }
+  }
+
+  /* Animations */
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  .fade-in { animation: fadeIn .3s ease; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>⌨️ 第 1 课：Slash Commands</h1>
+  <p>点击命令卡片查看更多详情 · 用测验和闪卡巩固记忆</p>
+  <div class="badge">Claude Code 2.1.131 · 2026 年 5 月</div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="browse">📋 命令浏览器</button>
+  <button class="tab-btn" data-tab="quiz">✍️ 测验</button>
+  <button class="tab-btn" data-tab="flashcards">🃏 闪卡</button>
+  <button class="tab-btn" data-tab="builder">🔧 命令构建器</button>
+</div>
+
+<div class="container">
+
+  <!-- ========== BROWSER TAB ========== -->
+  <div class="tab-content active" id="tab-browse">
+    <div class="progress-overall">
+      <span style="font-size:14px;color:var(--text2);">学习进度</span>
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="progressBar" style="width:0%"></div>
+      </div>
+      <span class="progress-text" id="progressText">0 / 0</span>
+    </div>
+
+    <input type="text" class="search-box" id="cmdSearch" placeholder="搜索命令，如 /compact、/rewind..." autocomplete="off">
+
+    <div class="cat-filters">
+      <button class="cat-btn active" data-cat="all">全部</button>
+      <button class="cat-btn" data-cat="daily">🛠️ 日常必备</button>
+      <button class="cat-btn" data-cat="chat">💬 对话控制</button>
+      <button class="cat-btn" data-cat="file">📂 文件项目</button>
+      <button class="cat-btn" data-cat="undo">🔄 撤销恢复</button>
+      <button class="cat-btn" data-cat="adv">🚀 进阶</button>
+    </div>
+
+    <div class="cmd-grid" id="cmdGrid"></div>
+  </div>
+
+  <!-- ========== QUIZ TAB ========== -->
+  <div class="tab-content" id="tab-quiz">
+    <div id="quizArea"></div>
+  </div>
+
+  <!-- ========== FLASHCARDS TAB ========== -->
+  <div class="tab-content" id="tab-flashcards">
+    <div id="fcArea"></div>
+  </div>
+
+  <!-- ========== BUILDER TAB ========== -->
+  <div class="tab-content" id="tab-builder">
+    <p style="color:var(--text2);margin-bottom:16px;">选择一个预设模板，或自己写 Frontmatter，实时预览效果。</p>
+    <div class="builder-presets">
+      <button class="builder-preset-btn" data-preset="commit">git commit</button>
+      <button class="builder-preset-btn" data-preset="deploy">deploy</button>
+      <button class="builder-preset-btn" data-preset="review">code review</button>
+      <button class="builder-preset-btn" data-preset="custom">自定义</button>
+    </div>
+    <div class="builder-area">
+      <textarea class="builder-input" id="builderInput" rows="10" spellcheck="false"></textarea>
+      <div class="builder-preview">
+        <div class="bp-label">📦 命令预览</div>
+        <div class="bp-content" id="builderPreview">在左侧编辑你的 SKILL.md...</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ========== DATA ==========
+const COMMANDS = [
+  // 日常必备
+  { name: "/help", desc: "查看所有可用命令和帮助信息", cat: "daily", detail: "输入 <code>/help</code> 可以列出所有内置命令。也可以输入 <code>/help &lt;命令名&gt;</code> 查看特定命令的详细说明。", example: "/help\n/help compact" },
+  { name: "/clear", desc: "清空当前对话（别名 /new、/reset）", cat: "daily", detail: "清空对话历史，重新开始。不会退出 Claude Code。当你觉得上下文太乱时需要用到。", example: "/clear\n/new" },
+  { name: "/status", desc: "查看版本号、当前模型、账户信息", cat: "daily", detail: "显示 Claude Code 版本、正在使用的模型、账户类型和计划剩余用量。", example: "/status" },
+  { name: "/model", desc: "选择模型（左右箭头切换 effort）", cat: "daily", detail: "在 Sonnet Opus Haiku 之间切换。新版支持左右箭头调整 effort 级别。", example: "/model" },
+  { name: "/exit", desc: "退出 Claude Code（别名 /quit）", cat: "daily", detail: "结束当前会话。在非交互模式下会自动退出。", example: "/exit" },
+  // 对话控制
+  { name: "/compact", desc: "压缩对话节省上下文空间", cat: "chat", detail: "当上下文窗口快满时使用。Claude 会压缩历史消息，释放 tokens。可以指定关注点。", example: "/compact\n/compact 重点关注 auth 模块" },
+  { name: "/context", desc: "可视化查看上下文使用情况", cat: "chat", detail: "显示一个彩色网格，直观展示当前上下文中有多少内容、被什么占用。适合判断是否需要 compact。", example: "/context" },
+  { name: "/btw", desc: "问一个旁侧问题，不污染主对话", cat: "chat", detail: "当你正在执行一个长任务，突然想临时问个问题时用。<code>/btw 这个函数的复杂度是多少？</code> Claude 回答完后回到主任务。", example: "/btw 这个 API 的速率限制是多少？" },
+  { name: "/copy", desc: "复制最后一条回复到剪贴板", cat: "chat", detail: "<code>/copy</code> 复制全部回复；<code>/copy N</code> 复制第 N 个代码块；<code>/copy w</code> 写入文件。", example: "/copy\n/copy 2" },
+  { name: "/export", desc: "导出当前对话到文件", cat: "chat", detail: "将整段对话保存为文件，或复制到剪贴板。适合保存工作记录。", example: "/export conversation.md" },
+  { name: "/recap", desc: "返回会话时查看之前的工作摘要", cat: "chat", detail: "当你离开一段时间再回来时，用 <code>/recap</code> 快速了解之前做了什么。", example: "/recap" },
+  // 文件项目
+  { name: "/init", desc: "初始化 CLAUDE.md 项目记忆", cat: "file", detail: "在项目根目录创建 CLAUDE.md 文件，记录项目规范。设置 <code>CLAUDE_CODE_NEW_INIT=1</code> 进入交互式引导模式。", example: "/init" },
+  { name: "/memory", desc: "编辑 CLAUDE.md 记忆文件", cat: "file", detail: "打开编辑器修改 CLAUDE.md。也可以管理 auto-memory 的开关。", example: "/memory" },
+  { name: "/diff", desc: "交互式查看未提交的代码变更", cat: "file", detail: "展示工作区中所有未提交的变更，支持逐块浏览和暂存。", example: "/diff" },
+  { name: "/rename", desc: "重命名当前会话", cat: "file", detail: "给当前会话起个有意义的名字，方便以后用 <code>/resume</code> 恢复。", example: "/rename auth-refactor" },
+  { name: "/add-dir", desc: "添加工作目录", cat: "file", detail: "将另一个目录添加到 Claude 的工作范围中。", example: "/add-dir ../shared-lib" },
+  // 撤销恢复
+  { name: "/rewind", desc: "回滚到之前的检查点", cat: "undo", detail: "按两下 <code>Esc</code> 或输入 <code>/rewind</code>。回滚时有 5 个选项：还原代码和对话、仅还原对话、仅还原代码、从这里汇总、取消。", example: "/rewind\n/undo\n/checkpoint" },
+  { name: "/branch", desc: "分支对话到新会话", cat: "undo", detail: "把当前对话复制到一个新会话中独立探索，原会话不变。别名 <code>/fork</code>。", example: "/branch explore-alternative" },
+  // 进阶
+  { name: "/effort", desc: "设置推理努力级别", cat: "adv", detail: "交互式滑块：<code>low → medium → high → xhigh → max</code>。<code>xhigh</code> 是 v2.1.111 新增的。<code>max</code> 需要 Opus 4.7。默认 Opus 4.7 为 xhigh。", example: "/effort\n/effort max" },
+  { name: "/fast", desc: "切换快速输出模式", cat: "adv", detail: "开启后 Claude 使用更快的模型回复，适合不需要深度推理的场景。", example: "/fast on\n/fast off" },
+  { name: "/plan", desc: "进入规划模式", cat: "adv", detail: "在写代码之前先制定实施计划。Claude 会分析代码库、设计方案，经你批准后再实施。", example: "/plan 添加用户认证功能" },
+  { name: "/doctor", desc: "诊断安装和配置健康状态", cat: "adv", detail: "检查 Claude Code 安装、配置、插件等是否正常。v2.1.116+ 可在回复时打开，按 <code>f</code> 自动修复。", example: "/doctor" },
+  { name: "/schedule", desc: "创建定时任务", cat: "adv", detail: "设置一个在未来某个时间点执行的任务。适合定时检查、提醒等场景。", example: "/schedule 提醒我 1 小时后检查部署状态" },
+  { name: "/insights", desc: "生成会话分析报告", cat: "adv", detail: "分析你当前的会话模式、工具使用频率，给出优化建议。", example: "/insights" },
+];
+
+const QUIZ = [
+  { q: "在 Claude Code 中输入什么可以查看所有可用命令？", options: ["/list", "/help", "/commands", "/menu"], answer: 1 },
+  { q: "哪个命令用于清空当前对话？", options: ["/exit", "/clean", "/clear", "/reset-all"], answer: 2 },
+  { q: "哪个命令可以压缩对话释放上下文空间？", options: ["/compress", "/compact", "/shrink", "/reduce"], answer: 1 },
+  { q: "按哪两个键可以快速打开检查点/回滚界面？", options: ["Ctrl+C", "Esc + Esc", "Ctrl+Z", "Alt+F4"], answer: 1 },
+  { q: "哪个命令可以问一个不污染主对话的旁侧问题？", options: ["/side", "/btw", "/aside", "/ps"], answer: 1 },
+  { q: "自定义命令现在推荐放在哪个目录？", options: [".claude/commands/", ".claude/skills/", ".claude/custom/", ".claude/cmds/"], answer: 1 },
+  { q: "下列哪个是 /rewind 的别名？", options: ["/reset", "/undo", "/back", "/rollback"], answer: 1 },
+  { q: "/effort max 需要哪个模型？", options: ["Sonnet 4.6", "Haiku 4.5", "Opus 4.7", "任何模型都可以"], answer: 2 },
+  { q: "哪个命令可以看到当前上下文使用情况的可视化网格？", options: ["/status", "/context", "/usage", "/view"], answer: 1 },
+  { q: "Skill 文件中用什么字段可以阻止 Claude 自动调用？", options: ["user-invocable: false", "disable-model-invocation: true", "manual-only: true", "claude-invocable: false"], answer: 1 },
+  { q: "/memory 命令的作用是什么？", options: ["显示内存使用", "编辑 CLAUDE.md", "查看历史记录", "清理缓存"], answer: 1 },
+  { q: "Skill 中用哪个变量获取所有传入参数？", options: ["$ALL", "$ARGS", "$ARGUMENTS", "$PARAMS"], answer: 2 },
+  { q: "哪个命令可以把当前对话分支到一个新会话？", options: ["/copy", "/fork", "/split", "/duplicate"], answer: 1 },
+  { q: "在 Skill 中用 !`command` 语法可以实现什么？", options: ["执行时注入命令输出", "定义别名", "设置环境变量", "触发 hook"], answer: 0 },
+  { q: "哪个命令用于初始化项目的 CLAUDE.md？", options: ["/setup", "/init", "/create", "/new"], answer: 1 },
+];
+
+const FLASHCARDS = [
+  { q: "查看所有可用命令", a: "/help" },
+  { q: "清空对话（两个别名）", a: "/clear（/new、/reset）" },
+  { q: "压缩对话释放上下文", a: "/compact" },
+  { q: "回滚到检查点（3个别名）", a: "/rewind（/undo、/checkpoint）" },
+  { q: "旁侧问题，不污染主对话", a: "/btw" },
+  { q: "可视化上下文使用情况", a: "/context" },
+  { q: "查看版本、模型、账户信息", a: "/status" },
+  { q: "设置推理努力级别", a: "/effort" },
+  { q: "诊断安装健康状态", a: "/doctor" },
+  { q: "初始化 CLAUDE.md", a: "/init" },
+  { q: "编辑 CLAUDE.md 记忆文件", a: "/memory" },
+  { q: "快速检查未提交的变更", a: "/diff" },
+  { q: "自定义命令现在存放在哪里？", a: ".claude/skills/<name>/SKILL.md" },
+  { q: "Skill 中用什么变量获取全部参数？", a: "$ARGUMENTS" },
+  { q: "Skill 中如何嵌入动态 shell 输出？", a: "!`command` 语法" },
+  { q: "按什么键可以快打开检查点？", a: "Esc + Esc" },
+  { q: "哪些字段可以阻止 Claude 自动调用 Skill？", a: "disable-model-invocation: true" },
+  { q: "进入规划模式的命令", a: "/plan" },
+  { q: "会话分析报告", a: "/insights" },
+  { q: "重命名当前会话", a: "/rename" },
+];
+
+const PRESETS = {
+  commit: `---
+name: commit
+description: 基于 git 变更创建提交
+allowed-tools: Bash(git *)
+argument-hint: [message]
+---
+
+## 上下文
+
+- 当前 git 状态：!\`git status\`
+- 当前变更：!\`git diff HEAD\`
+- 当前分支：!\`git branch --show-current\`
+
+## 任务
+
+根据上面的变更创建一条 git 提交。
+如果提供了参数则用作提交信息：$ARGUMENTS`,
+  deploy: `---
+name: deploy
+description: 部署到生产环境
+disable-model-invocation: true
+allowed-tools: Bash(npm *)
+---
+
+# 部署流程
+
+1. 运行测试
+2. 构建应用
+3. 推送到部署目标
+4. 验证部署成功`,
+  review: `---
+name: review
+description: 审查代码变更
+---
+
+# 代码审查
+
+审查当前分支的变更：
+
+1. 检查逻辑正确性
+2. 检查性能问题
+3. 检查安全隐患
+4. 检查代码风格
+5. 给出改进建议`,
+  custom: `---
+name: my-command
+description: 描述这个命令做什么
+argument-hint: [可选参数]
+allowed-tools: Read, Grep
+---
+
+# 命令标题
+
+## 上下文
+
+## 指令
+
+1. 第一步
+2. 第二步：$ARGUMENTS
+3. 第三步`
+};
+
+// ========== STATE ==========
+let studiedSet = new Set();
+let currentCat = 'all';
+let quizState = { current: 0, score: 0, answered: false, results: [] };
+let fcState = { current: 0, flipped: false };
+
+// ========== RENDER COMMAND GRID ==========
+function renderCommands() {
+  const grid = document.getElementById('cmdGrid');
+  const search = document.getElementById('cmdSearch').value.toLowerCase();
+  let filtered = COMMANDS.filter(c => {
+    if (currentCat !== 'all' && c.cat !== currentCat) return false;
+    if (search && !c.name.toLowerCase().includes(search) && !c.desc.toLowerCase().includes(search)) return false;
+    return true;
+  });
+  grid.innerHTML = filtered.map(c => `
+    <div class="cmd-card fade-in" data-name="${c.name}" onclick="toggleDetail(this)">
+      <div class="cmd-name">${c.name}</div>
+      <div class="cmd-desc">${c.desc}</div>
+      <div class="cmd-tags"><span class="cat-${c.cat}">${catLabel(c.cat)}</span></div>
+      <div class="cmd-detail">
+        ${c.detail}
+        ${c.example ? `<div class="example">${c.example}</div>` : ''}
+        <button class="quiz-restart-btn" style="margin:8px 0 0;display:inline-block;padding:4px 16px;font-size:12px;" onclick="event.stopPropagation();markStudied('${c.name}')">✅ 标记为已学</button>
+      </div>
+    </div>
+  `).join('');
+  updateProgress();
+}
+
+function catLabel(cat) {
+  const m = { daily: '🛠️ 日常必备', chat: '💬 对话控制', file: '📂 文件项目', undo: '🔄 撤销恢复', adv: '🚀 进阶' };
+  return m[cat] || cat;
+}
+
+function toggleDetail(el) {
+  const detail = el.querySelector('.cmd-detail');
+  const isOpen = detail.classList.contains('show');
+  document.querySelectorAll('.cmd-detail.show').forEach(d => d.classList.remove('show'));
+  if (!isOpen) {
+    detail.classList.add('show');
+    // Mark as studied
+    const name = el.dataset.name;
+    markStudied(name, true);
+  }
+}
+
+function markStudied(name, silent) {
+  studiedSet.add(name);
+  updateProgress();
+}
+
+function updateProgress() {
+  const total = COMMANDS.length;
+  const done = studiedSet.size;
+  const pct = Math.min(100, Math.round((done / total) * 100));
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('progressText').textContent = `${done} / ${total}`;
+}
+
+// ========== QUIZ ==========
+function renderQuiz() {
+  const area = document.getElementById('quizArea');
+  const s = quizState;
+  if (s.current >= QUIZ.length) {
+    const pct = Math.round((s.score / QUIZ.length) * 100);
+    area.innerHTML = `
+      <div class="quiz-card fade-in" style="text-align:center;">
+        <div style="font-size:24px;margin-bottom:8px;">🎉</div>
+        <div class="quiz-score">${s.score} / ${QUIZ.length}</div>
+        <div style="color:var(--text2);font-size:16px;margin-bottom:8px;">正确率 ${pct}%</div>
+        ${pct === 100 ? '<p style="color:var(--green);">完美！你已经完全掌握了 Slash Commands！</p>' :
+          pct >= 70 ? '<p style="color:var(--accent2);">很好！再复习一下薄弱的地方吧。</p>' :
+          '<p style="color:var(--orange);">继续加油，多看看命令浏览器里的内容。</p>'}
+        <button class="quiz-next-btn" onclick="resetQuiz()">🔄 重新测试</button>
+      </div>
+    `;
+    return;
+  }
+  const q = QUIZ[s.current];
+  const dots = QUIZ.map((_, i) => {
+    let cls = 'quiz-dot';
+    if (i === s.current) cls += ' active';
+    else if (s.results[i] === true) cls += ' correct';
+    else if (s.results[i] === false) cls += ' wrong';
+    return `<div class="${cls}"></div>`;
+  }).join('');
+
+  area.innerHTML = `
+    <div class="quiz-progress">${dots}</div>
+    <div class="quiz-card fade-in">
+      <div style="text-align:center;color:var(--text2);font-size:13px;margin-bottom:8px;">第 ${s.current+1} / ${QUIZ.length} 题</div>
+      <div class="quiz-q">${q.q}</div>
+      <div class="quiz-options" id="quizOptions">
+        ${q.options.map((opt, i) => `<button class="quiz-opt" data-idx="${i}" onclick="answerQuiz(${i})">${opt}</button>`).join('')}
+      </div>
+      <div class="quiz-feedback" id="quizFeedback"></div>
+      <button class="quiz-next-btn" id="quizNextBtn" style="display:none;" onclick="nextQuiz()">下一题 →</button>
+    </div>
+  `;
+}
+
+function answerQuiz(idx) {
+  const s = quizState;
+  if (s.answered) return;
+  s.answered = true;
+  const q = QUIZ[s.current];
+  const opts = document.querySelectorAll('.quiz-opt');
+  opts.forEach((el, i) => {
+    el.classList.add('disabled');
+    if (i === q.answer) el.classList.add('correct');
+    if (i === idx && idx !== q.answer) el.classList.add('wrong');
+    if (i === idx) el.classList.add('selected');
+  });
+  const fb = document.getElementById('quizFeedback');
+  if (idx === q.answer) {
+    s.score++;
+    s.results[s.current] = true;
+    fb.className = 'quiz-feedback show correct';
+    fb.textContent = '✅ 正确！';
+  } else {
+    s.results[s.current] = false;
+    fb.className = 'quiz-feedback show wrong';
+    fb.textContent = `❌ 正确答案是：${q.options[q.answer]}`;
+  }
+  document.getElementById('quizNextBtn').style.display = 'block';
+  updateProgress();
+}
+
+function nextQuiz() {
+  quizState.current++;
+  quizState.answered = false;
+  renderQuiz();
+}
+
+function resetQuiz() {
+  quizState = { current: 0, score: 0, answered: false, results: [] };
+  renderQuiz();
+}
+
+// ========== FLASHCARDS ==========
+function renderFlashcards() {
+  const area = document.getElementById('fcArea');
+  const s = fcState;
+  const fc = FLASHCARDS[s.current];
+  area.innerHTML = `
+    <div class="fc-card" onclick="flipCard()">
+      <div class="fc-label">${s.flipped ? '答案' : '问题'}</div>
+      <div class="fc-question">${s.flipped ? '' : fc.q}</div>
+      <div class="fc-answer ${s.flipped ? 'show' : ''}">${s.flipped ? fc.a : ''}</div>
+      <div class="fc-hint">${s.flipped ? '点击回到问题' : '点击翻转卡片'}</div>
+    </div>
+    <div class="fc-controls">
+      <button class="fc-btn prev" onclick="prevCard()">← 上一张</button>
+      <button class="fc-btn next" onclick="nextCard()">下一张 →</button>
+    </div>
+    <div class="fc-progress">${s.current + 1} / ${FLASHCARDS.length}</div>
+  `;
+}
+
+function flipCard() {
+  fcState.flipped = !fcState.flipped;
+  renderFlashcards();
+}
+
+function nextCard() {
+  if (fcState.current < FLASHCARDS.length - 1) fcState.current++;
+  else fcState.current = 0;
+  fcState.flipped = false;
+  renderFlashcards();
+}
+
+function prevCard() {
+  if (fcState.current > 0) fcState.current--;
+  else fcState.current = FLASHCARDS.length - 1;
+  fcState.flipped = false;
+  renderFlashcards();
+}
+
+// ========== BUILDER ==========
+function renderBuilder(preset) {
+  const input = document.getElementById('builderInput');
+  const preview = document.getElementById('builderPreview');
+  input.value = PRESETS[preset] || preset;
+
+  // Try to parse and show preview
+  const text = input.value;
+  let html = '';
+  const nameMatch = text.match(/name:\s*(\S+)/);
+  const descMatch = text.match(/description:\s*(.+)/);
+  const toolsMatch = text.match(/allowed-tools:\s*(.+)/);
+  const disableMatch = text.match(/disable-model-invocation:\s*(true)/);
+  const hasBang = text.includes('!`');
+
+  html += nameMatch ? `<div>命令名称：<span class="highlight">/${nameMatch[1]}</span></div>` : '';
+  html += descMatch ? `<div style="margin-top:4px;color:var(--text2);">${descMatch[1]}</div>` : '';
+  if (toolsMatch) html += `<div style="margin-top:4px;"><span class="code">allowed-tools:</span> ${toolsMatch[1]}</div>`;
+  if (disableMatch) html += `<div style="margin-top:4px;color:var(--orange);">⚠️ Claude 无法自动调用此命令</div>`;
+  if (hasBang) html += `<div style="margin-top:4px;color:var(--green);">⚡ 包含动态上下文注入</div>`;
+  if (!nameMatch) html = `<span style="color:var(--text2);">正在编辑...</span>`;
+
+  preview.innerHTML = html || '<span style="color:var(--text2);">输入 frontmatter 即可预览</span>';
+}
+
+// ========== EVENTS ==========
+// Tabs
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'quiz') renderQuiz();
+    if (btn.dataset.tab === 'flashcards') renderFlashcards();
+    if (btn.dataset.tab === 'builder') renderBuilder('commit');
+  });
+});
+
+// Search
+document.getElementById('cmdSearch').addEventListener('input', renderCommands);
+
+// Category filters
+document.querySelectorAll('.cat-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentCat = btn.dataset.cat;
+    renderCommands();
+  });
+});
+
+// Builder input
+document.getElementById('builderInput').addEventListener('input', () => {
+  const text = document.getElementById('builderInput').value;
+  renderBuilder(text);
+});
+
+document.querySelectorAll('.builder-preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => renderBuilder(btn.dataset.preset));
+});
+
+// ========== INIT ==========
+renderCommands();
+</script>
+</body>
+</html>

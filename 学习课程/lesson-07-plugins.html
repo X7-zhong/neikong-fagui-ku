@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 7 课：Plugins 插件系统 交互式学习</title>
+<style>
+  :root { --bg: #0f1117; --surface: #1a1d27; --surface2: #242837; --border: #2d3248; --text: #e4e6ef; --text2: #9298b0; --accent: #7c5cfc; --accent2: #9d7aff; --green: #4ade80; --red: #f87171; --orange: #fb923c; --blue: #60a5fa; --radius: 12px; --shadow: 0 4px 24px rgba(0,0,0,.4); }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.6; }
+  .header { background: linear-gradient(135deg, #1a1d27 0%, #242837 100%); border-bottom: 1px solid var(--border); padding: 24px 32px; text-align: center; }
+  .header h1 { font-size: 28px; background: linear-gradient(135deg, var(--accent2), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .header p { color: var(--text2); margin-top: 4px; font-size: 15px; }
+  .header .badge { display: inline-block; background: var(--accent); color: #fff; padding: 2px 12px; border-radius: 20px; font-size: 12px; margin-top: 8px; }
+  .tabs { display: flex; gap: 0; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+  .tab-btn { flex: 1; padding: 14px 8px; border: none; background: transparent; color: var(--text2); font-size: 14px; cursor: pointer; border-bottom: 2px solid transparent; transition: all .2s; font-weight: 500; }
+  .tab-btn:hover { color: var(--text); background: var(--surface2); }
+  .tab-btn.active { color: var(--accent2); border-bottom-color: var(--accent2); background: rgba(124,92,252,.08); }
+  .container { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .search-box { width: 100%; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-size: 15px; outline: none; transition: border .2s; margin-bottom: 20px; }
+  .search-box:focus { border-color: var(--accent); }
+  .search-box::placeholder { color: var(--text2); }
+  .cat-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .cat-btn { padding: 6px 16px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); color: var(--text2); cursor: pointer; font-size: 13px; transition: all .2s; }
+  .cat-btn:hover { border-color: var(--accent); color: var(--text); }
+  .cat-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .cmd-grid { display: grid; gap: 12px; }
+  .cmd-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; transition: all .2s; cursor: pointer; }
+  .cmd-card:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: var(--shadow); }
+  .cmd-card .cmd-name { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 16px; font-weight: 600; color: var(--accent2); margin-bottom: 4px; }
+  .cmd-card .cmd-desc { color: var(--text2); font-size: 14px; }
+  .cmd-card .cmd-tags { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .cmd-card .cmd-tags span { font-size: 11px; padding: 2px 10px; border-radius: 10px; background: var(--surface2); color: var(--text2); }
+  .cmd-card .cmd-tags .cat-arch { background: rgba(124,92,252,.15); color: var(--accent2); }
+  .cmd-card .cmd-tags .cat-config { background: rgba(74,222,128,.15); color: var(--green); }
+  .cmd-card .cmd-tags .cat-market { background: rgba(251,191,36,.15); color: var(--orange); }
+  .cmd-card .cmd-tags .cat-dev { background: rgba(96,165,250,.15); color: var(--blue); }
+  .cmd-card .cmd-detail { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--text); font-size: 14px; line-height: 1.7; }
+  .cmd-card .cmd-detail.show { display: block; }
+  .cmd-card .cmd-detail code { background: var(--surface2); padding: 1px 6px; border-radius: 4px; font-size: 13px; font-family: 'SF Mono', 'Fira Code', monospace; color: var(--orange); }
+  .cmd-card .cmd-detail .example { background: var(--surface2); border-radius: 8px; padding: 12px; margin: 8px 0; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 13px; color: var(--green); white-space: pre-wrap; border-left: 3px solid var(--accent); }
+  .quiz-progress { display: flex; gap: 8px; justify-content: center; margin-bottom: 24px; }
+  .quiz-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--surface2); transition: all .3s; border: 2px solid var(--border); }
+  .quiz-dot.active { background: var(--accent); border-color: var(--accent2); box-shadow: 0 0 12px rgba(124,92,252,.4); }
+  .quiz-dot.correct { background: var(--green); border-color: var(--green); }
+  .quiz-dot.wrong { background: var(--red); border-color: var(--red); }
+  .quiz-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 32px; max-width: 600px; margin: 0 auto; }
+  .quiz-q { font-size: 18px; font-weight: 600; margin-bottom: 24px; text-align: center; }
+  .quiz-options { display: flex; flex-direction: column; gap: 10px; }
+  .quiz-opt { padding: 14px 18px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; color: var(--text); cursor: pointer; text-align: left; font-size: 15px; transition: all .2s; }
+  .quiz-opt:hover { border-color: var(--accent); background: rgba(124,92,252,.1); }
+  .quiz-opt.selected { border-color: var(--accent); background: rgba(124,92,252,.15); }
+  .quiz-opt.correct { border-color: var(--green); background: rgba(74,222,128,.1); }
+  .quiz-opt.wrong { border-color: var(--red); background: rgba(248,113,113,.1); }
+  .quiz-opt.disabled { pointer-events: none; opacity: .7; }
+  .quiz-feedback { margin-top: 16px; padding: 12px 16px; border-radius: 10px; font-size: 14px; display: none; }
+  .quiz-feedback.show { display: block; }
+  .quiz-feedback.correct { background: rgba(74,222,128,.1); border: 1px solid rgba(74,222,128,.3); color: var(--green); }
+  .quiz-feedback.wrong { background: rgba(248,113,113,.1); border: 1px solid rgba(248,113,113,.3); color: var(--red); }
+  .quiz-score { text-align: center; font-size: 48px; font-weight: 700; margin: 20px 0; background: linear-gradient(135deg, var(--accent2), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .quiz-next-btn { display: block; margin: 20px auto 0; padding: 12px 32px; background: var(--accent); color: #fff; border: none; border-radius: 10px; font-size: 16px; cursor: pointer; transition: all .2s; }
+  .quiz-next-btn:hover { background: var(--accent2); transform: translateY(-1px); }
+  .quiz-restart-btn { display: block; margin: 12px auto 0; padding: 10px 24px; background: transparent; color: var(--text2); border: 1px solid var(--border); border-radius: 10px; font-size: 14px; cursor: pointer; transition: all .2s; }
+  .quiz-restart-btn:hover { border-color: var(--accent); color: var(--text); }
+  .fc-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 40px 32px; max-width: 500px; margin: 0 auto; text-align: center; min-height: 200px; display: flex; flex-direction: column; justify-content: center; cursor: pointer; transition: all .3s; user-select: none; }
+  .fc-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow); }
+  .fc-card .fc-label { font-size: 13px; color: var(--text2); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 2px; }
+  .fc-card .fc-question { font-size: 22px; font-weight: 600; }
+  .fc-card .fc-answer { font-size: 18px; color: var(--accent2); display: none; }
+  .fc-card .fc-answer.show { display: block; }
+  .fc-card .fc-hint { font-size: 13px; color: var(--text2); margin-top: 20px; }
+  .fc-controls { display: flex; gap: 12px; justify-content: center; margin-top: 20px; }
+  .fc-btn { padding: 10px 28px; border-radius: 10px; border: none; font-size: 15px; cursor: pointer; transition: all .2s; font-weight: 500; }
+  .fc-btn.prev { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+  .fc-btn.prev:hover { border-color: var(--accent); color: var(--text); }
+  .fc-btn.next { background: var(--accent); color: #fff; }
+  .fc-btn.next:hover { background: var(--accent2); transform: translateY(-1px); }
+  .fc-progress { text-align: center; color: var(--text2); font-size: 14px; margin-top: 16px; }
+  .builder-area { display: flex; flex-direction: column; gap: 16px; }
+  .builder-input { width: 100%; padding: 16px; background: #1a1d27; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-size: 16px; font-family: 'SF Mono', 'Fira Code', monospace; outline: none; transition: border .2s; min-height: 60px; }
+  .builder-input:focus { border-color: var(--accent); }
+  .builder-preview { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; min-height: 120px; }
+  .builder-preview .bp-label { font-size: 12px; color: var(--text2); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .builder-preview .bp-content { font-size: 15px; line-height: 1.7; }
+  .builder-preview .bp-content .highlight { color: var(--accent2); font-weight: 600; }
+  .builder-preview .bp-content .code { font-family: monospace; background: var(--surface2); padding: 1px 6px; border-radius: 4px; font-size: 14px; color: var(--orange); }
+  .builder-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .builder-preset-btn { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text2); cursor: pointer; font-size: 13px; transition: all .2s; }
+  .builder-preset-btn:hover { border-color: var(--accent); color: var(--text); }
+  .progress-overall { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 20px; display: flex; align-items: center; gap: 16px; }
+  .progress-bar-wrap { flex: 1; background: var(--surface2); border-radius: 10px; height: 8px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 10px; transition: width .5s ease; width: 0%; }
+  .progress-text { font-size: 14px; color: var(--text2); white-space: nowrap; }
+  @media (max-width: 640px) { .header { padding: 16px; } .header h1 { font-size: 22px; } .tab-btn { font-size: 12px; padding: 12px 4px; } .container { padding: 16px 12px; } .quiz-card { padding: 20px; } .quiz-q { font-size: 16px; } .fc-card { padding: 24px 16px; } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  .fade-in { animation: fadeIn .3s ease; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🔌 第 7 课：Plugins 插件系统</h1>
+  <p>扩展 Claude Code 的功能边界 · 插件架构 · 市场 · 分发</p>
+  <div class="badge">Claude Code 2.1.131 · 2026 年 5 月</div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="browse">📋 概念浏览器</button>
+  <button class="tab-btn" data-tab="quiz">✍️ 测验</button>
+  <button class="tab-btn" data-tab="flashcards">🃏 闪卡</button>
+  <button class="tab-btn" data-tab="builder">🔧 plugin.json 构建器</button>
+</div>
+
+<div class="container">
+
+  <div class="tab-content active" id="tab-browse">
+    <div class="progress-overall">
+      <span style="font-size:14px;color:var(--text2);">学习进度</span>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progressBar" style="width:0%"></div></div>
+      <span class="progress-text" id="progressText">0 / 0</span>
+    </div>
+    <input type="text" class="search-box" id="cmdSearch" placeholder="搜索插件概念..." autocomplete="off">
+    <div class="cat-filters">
+      <button class="cat-btn active" data-cat="all">全部</button>
+      <button class="cat-btn" data-cat="arch">🏗️ 架构</button>
+      <button class="cat-btn" data-cat="config">⚙️ 配置</button>
+      <button class="cat-btn" data-cat="market">🏪 市场</button>
+      <button class="cat-btn" data-cat="dev">🛠️ 开发</button>
+    </div>
+    <div class="cmd-grid" id="cmdGrid"></div>
+  </div>
+
+  <div class="tab-content" id="tab-quiz"><div id="quizArea"></div></div>
+  <div class="tab-content" id="tab-flashcards"><div id="fcArea"></div></div>
+
+  <div class="tab-content" id="tab-builder">
+    <p style="color:var(--text2);margin-bottom:16px;">选择预设模板，或编写自己的 plugin.json。</p>
+    <div class="builder-presets">
+      <button class="builder-preset-btn" data-preset="basic">基础插件</button>
+      <button class="builder-preset-btn" data-preset="skills">Skills 包</button>
+      <button class="builder-preset-btn" data-preset="mcp">MCP 插件</button>
+      <button class="builder-preset-btn" data-preset="theme">主题插件</button>
+    </div>
+    <div class="builder-area">
+      <textarea class="builder-input" id="builderInput" rows="10" spellcheck="false"></textarea>
+      <div class="builder-preview">
+        <div class="bp-label">📦 配置预览</div>
+        <div class="bp-content" id="builderPreview">选择一个预设...</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const COMMANDS = [
+  // 架构
+  { name: "插件架构概览", desc: "Claude Code 插件系统的整体结构", cat: "arch", detail: "插件是通过 <code>.claude-plugin/plugin.json</code> 定义的可分发扩展包。包含：skills（自定义命令）、mcp_servers（MCP 配置）、hooks（钩子配置）、themes（主题）、settings（设置）。", example: ".claude-plugin/\n├── plugin.json   # 插件清单\n├── skills/        # 技能定义\n└── assets/        # 资源文件" },
+  { name: "插件生命周期", desc: "插件的加载、激活和卸载", cat: "arch", detail: "Claude Code 启动时扫描 <code>.claude-plugin/</code> 目录加载插件。插件可以动态启用/禁用而不影响核心功能。更新插件只需替换文件。", example: "加载顺序：\n1. 扫描 .claude-plugin/ 目录\n2. 读取 plugin.json\n3. 注册 skills 和 hooks\n4. 建立 MCP 连接\n5. 应用主题和设置" },
+  { name: "插件隔离", desc: "插件运行在独立沙箱中", cat: "arch", detail: "插件运行在隔离环境中，不会影响 Claude Code 核心功能。插件崩溃不会导致主程序退出。插件间的资源也互相隔离。", example: "插件 A 的 skill 不会与插件 B 冲突\n每个插件有独立的配置命名空间" },
+  { name: "Composable 架构", desc: "插件可以组合使用", cat: "arch", detail: "多个插件可以同时启用，它们的 skills 和 hooks 会自动合并。同名的配置项按加载顺序覆盖。插件间可以通过约定好的命名空间协作。", example: "插件 A (代码审查) + 插件 B (自动部署)\n→ 同时拥有 /review 和 /deploy 命令" },
+  // 配置
+  { name: "plugin.json 结构", desc: "插件清单文件的格式", cat: "config", detail: "核心配置文件，JSON 格式。包含：<code>name</code>（插件名）、<code>version</code>（版本）、<code>description</code>（描述）、<code>skills</code>（技能列表）、<code>hooks</code>（钩子配置）、<code>mcp_servers</code>（MCP 服务器）、<code>settings</code>（设置项）。", example: '{\n  "name": "my-plugin",\n  "version": "1.0.0",\n  "description": "My custom plugin",\n  "skills": ["./skills/*/SKILL.md"]\n}' },
+  { name: "settings 配置项", desc: "插件自定义设置", cat: "config", detail: "插件可以定义自己的配置项，在 <code>settings</code> 字段中声明。用户可以通过 Claude Code 的设置界面修改。支持的类型：string、number、boolean、select。", example: '"settings": {\n  "api-key": {\n    "type": "string",\n    "description": "API Key",\n    "secret": true\n  },\n  "auto-sync": {\n    "type": "boolean",\n    "default": true\n  }\n}' },
+  { name: "Manifest 声明", desc: "声明插件的功能、权限和依赖", cat: "config", detail: "plugin.json 中的 <code>manifest</code> 字段声明插件需要哪些权限（如 <code>network</code>、<code>filesystem</code>、<code>clipboard</code>），以及依赖的其他插件。", example: '"manifest": {\n  "permissions": ["network", "filesystem:read"],\n  "depends-on": ["base-plugin@^1.0"]\n}' },
+  { name: "Managed Settings", desc: "插件的托管设置管理", cat: "config", detail: "插件可以声明托管设置（Managed Settings），由 Claude Code 统一管理。支持：自动补全、输入验证、条件显示。设置值可以按项目或全局存储。", example: '"managed-settings": {\n  "api-endpoint": {\n    "type": "string",\n    "required": true,\n    "default": "https://api.example.com",\n    "validation": "^https://.*"\n  }\n}' },
+  // 市场
+  { name: "插件市场", desc: "浏览和安装社区插件", cat: "market", detail: "内置插件市场，可以通过 <code>/plugins</code> 浏览。支持按类别搜索：开发工具、代码审查、部署、测试等。插件有评分、下载量和维护状态。", example: "/plugins         # 浏览市场\n/plugins search  # 搜索插件\n/plugins install <name>  # 安装" },
+  { name: "LSP 支持", desc: "插件内置语言服务器协议支持", cat: "market", detail: "插件可以提供 LSP（Language Server Protocol）配置，自动集成到 Claude Code 的代码分析中。支持诊断、补全、跳转定义等。配置在 <code>lsp</code> 字段中。", example: '"lsp": {\n  "command": "typescript-language-server",\n  "args": ["--stdio"],\n  "languages": ["typescript", "javascript"]\n}' },
+  { name: "版本兼容性", desc: "插件与 Claude Code 版本的对应", cat: "market", detail: "插件声明兼容的 Claude Code 版本范围。使用 semver 格式。市场会过滤不兼容的插件。Claude Code 更新后会自动检查插件兼容性。", example: '"claude-code": ">=2.1.0 <3.0.0"' },
+  { name: "评分与评价", desc: "社区反馈系统", cat: "market", detail: "用户可以对插件评分和评价。评分影响插件的搜索排名。包含：功能完整性、文档质量、稳定性、安全性等维度。", example: "评分指标：\n⭐ 功能完整性\n⭐ 文档质量\n⭐ 稳定性\n⭐ 安全性" },
+  // 开发
+  { name: "创建插件", desc: "从零开始开发插件", cat: "dev", detail: "创建插件的基本步骤：1. 创建 <code>.claude-plugin/</code> 目录 2. 编写 <code>plugin.json</code> 3. 添加 skills/hooks 4. 测试 5. 发布到市场。无需构建工具，纯 JSON + Markdown。", example: "mkdir -p .claude-plugin/skills\n# 1. 创建 plugin.json\n# 2. 创建 skills\n# 3. claude /doctor 验证" },
+  { name: "插件分发", desc: "分享和发布插件", cat: "dev", detail: "插件可以通过以下方式分发：NPM 包（<code>@claude-code/plugin-xxx</code>）、GitHub 仓库、直接复制目录、市场发布。CLAUDE.md 中可以引用远程插件。", example: "# 安装 NPM 包\nnpm install @claude-code/plugin-deploy\n\n# 或从 GitHub 安装\nclaude /plugins install user/repo" },
+  { name: "测试插件", desc: "验证插件功能和兼容性", cat: "dev", detail: "用 <code>/doctor</code> 检查插件配置是否正确。可以设置 CI 自动测试插件的 skills 和 hooks。推荐在多种 Claude Code 版本上测试。", example: "# 验证插件\nclaude /doctor\n# 检查输出中是否有插件相关错误" },
+  { name: "最佳实践", desc: "开发高质量插件的建议", cat: "dev", detail: "1. 清晰的命名和描述 2. 合理设置 allowed-tools 3. 使用 disable-model-invocation 保护危险操作 4. 编写完整的 README 5. 遵循 semver 6. 声明所有权限 7. 提供 managed-settings 让用户可配置。", example: "# 插件最佳实践\n✅ 声明所有需要的权限\n✅ 提供默认配置值\n✅ 为每个 skill 写 description\n✅ 测试兼容性\n✅ 维护更新日志" },
+];
+
+const QUIZ = [
+  { q: "插件的配置文件命名是什么？", options: [".claude-plugin/plugin.json", "plugin.json", ".claude/plugin.json", "claude-plugin.json"], answer: 0 },
+  { q: "插件中的 skills 定义放在哪个目录？", options: [".claude-plugin/skills/", ".claude/skills/", "skills/", "src/skills/"], answer: 0 },
+  { q: "插件声明需要网络权限的字段是？", options: ["manifest.permissions", "settings", "allowed-tools", "capabilities"], answer: 0 },
+  { q: "以下哪个不是插件可以包含的组件？", options: ["skills", "mcp_servers", "hooks", "数据库"], answer: 3 },
+  { q: "插件支持的设置类型不包括？", options: ["string", "boolean", "select", "array"], answer: 3 },
+  { q: "LSP 配置在 plugin.json 的哪个字段？", options: ["languages", "lsp", "servers", "protocol"], answer: 1 },
+  { q: "声明插件兼容的 Claude Code 版本用什么格式？", options: ["npm 版本", "semver", "日期", "数字"], answer: 1 },
+  { q: "哪个命令可以浏览插件市场？", options: ["/market", "/plugins", "/store", "/browse"], answer: 1 },
+  { q: "托管设置中标记为 secret: true 表示什么？", options: ["必填项", "敏感数据加密存储", "只读", "隐藏设置"], answer: 1 },
+  { q: "插件可以通过什么方式分发？", options: ["NPM 包", "GitHub 仓库", "直接复制", "以上都是"], answer: 3 },
+  { q: "验证插件配置的命令是？", options: ["/check", "/doctor", "/status", "/verify"], answer: 1 },
+  { q: "插件运行在什么环境中？", options: ["共享环境", "隔离沙箱", "内核空间", "远程服务器"], answer: 1 },
+  { q: "多个插件同时启用时配置冲突怎么解决？", options: ["报错", "按加载顺序覆盖", "随机选用", "用户选择"], answer: 1 },
+  { q: "插件支持哪种设置值存储范围？", options: ["仅全局", "仅项目", "项目或全局", "仅用户"], answer: 2 },
+  { q: "插件市场的评价维度不包括？", options: ["功能完整性", "文档质量", "代码行数", "安全性"], answer: 2 },
+];
+
+const FLASHCARDS = [
+  { q: "插件配置文件路径", a: ".claude-plugin/plugin.json" },
+  { q: "插件架构的 5 个组件", a: "skills, mcp_servers, hooks, themes, settings" },
+  { q: "插件运行环境特性", a: "隔离沙箱" },
+  { q: "声明权限的字段", a: "manifest.permissions" },
+  { q: "浏览插件市场的命令", a: "/plugins" },
+  { q: "验证插件的命令", a: "/doctor" },
+  { q: "LSP 配置字段", a: "lsp" },
+  { q: "托管设置的类型", a: "string, boolean, select" },
+  { q: "secret: true 的含义", a: "敏感数据加密存储" },
+  { q: "插件分发渠道", a: "NPM、GitHub、目录复制、市场" },
+  { q: "版本兼容性格式", a: "semver" },
+  { q: "插件冲突解决策略", a: "按加载顺序覆盖" },
+  { q: "设置存储范围", a: "项目或全局" },
+  { q: "插件市场评价维度", a: "功能、文档、稳定性、安全性" },
+  { q: "创建插件的首个步骤", a: "创建 .claude-plugin/ 目录" },
+  { q: "最佳实践：危险操作保护", a: "使用 disable-model-invocation" },
+  { q: "插件中技能目录位置", a: ".claude-plugin/skills/" },
+  { q: "不使用构建工具的原因", a: "纯 JSON + Markdown 定义" },
+  { q: "Managed Settings 的 validation", a: "输入值正则验证" },
+  { q: "Composable 架构含义", a: "多插件可组合使用" },
+];
+
+const PRESETS = {
+  basic: `{
+  "name": "hello-world",
+  "version": "1.0.0",
+  "description": "一个示例 Claude Code 插件",
+  "claude-code": ">=2.1.0",
+  "manifest": {
+    "permissions": []
+  },
+  "skills": [
+    "./skills/*/SKILL.md"
+  ]
+}`,
+
+  skills: `{
+  "name": "dev-tools",
+  "version": "2.1.0",
+  "description": "开发工具集：代码审查、测试、部署",
+  "claude-code": ">=2.1.0",
+  "manifest": {
+    "permissions": ["network", "filesystem:read"]
+  },
+  "skills": [
+    "./skills/review/SKILL.md",
+    "./skills/test/SKILL.md",
+    "./skills/deploy/SKILL.md"
+  ],
+  "hooks": {
+    "PreToolUse": [
+      {
+        "name": "log-tool",
+        "fn": "echo \\"[plugin] \\$TOOL called\\""
+      }
+    ]
+  }
+}`,
+
+  mcp: `{
+  "name": "database-mcp",
+  "version": "1.0.0",
+  "description": "数据库 MCP 集成插件",
+  "claude-code": ">=2.1.0",
+  "manifest": {
+    "permissions": ["network"]
+  },
+  "mcp_servers": {
+    "database": {
+      "transport": "stdio",
+      "command": "node",
+      "args": ["mcp-server.js"],
+      "env": {
+        "DB_HOST": { "from": "settings", "key": "db-host" },
+        "DB_PORT": "5432"
+      }
+    }
+  },
+  "settings": {
+    "db-host": {
+      "type": "string",
+      "description": "数据库主机地址",
+      "required": true
+    }
+  }
+}`,
+
+  theme: `{
+  "name": "dark-theme-plus",
+  "version": "1.0.0",
+  "description": "增强暗色主题",
+  "claude-code": ">=2.1.0",
+  "manifest": {
+    "permissions": []
+  },
+  "themes": {
+    "dark-plus": {
+      "colors": {
+        "primary": "#7c5cfc",
+        "background": "#0a0c12",
+        "surface": "#141822",
+        "border": "#2a2f42",
+        "text": "#e4e6ef",
+        "success": "#4ade80",
+        "error": "#f87171",
+        "warning": "#fb923c"
+      }
+    }
+  }
+}`
+};
+
+let studiedSet = new Set();
+let currentCat = 'all';
+let quizState = { current: 0, score: 0, answered: false, results: [] };
+let fcState = { current: 0, flipped: false };
+
+function renderCommands() {
+  const grid = document.getElementById('cmdGrid');
+  const search = document.getElementById('cmdSearch').value.toLowerCase();
+  let filtered = COMMANDS.filter(c => {
+    if (currentCat !== 'all' && c.cat !== currentCat) return false;
+    if (search && !c.name.toLowerCase().includes(search) && !c.desc.toLowerCase().includes(search)) return false;
+    return true;
+  });
+  grid.innerHTML = filtered.map(c => `
+    <div class="cmd-card fade-in" data-name="${c.name}" onclick="toggleDetail(this)">
+      <div class="cmd-name">${c.name}</div>
+      <div class="cmd-desc">${c.desc}</div>
+      <div class="cmd-tags"><span class="cat-${c.cat}">${catLabel(c.cat)}</span></div>
+      <div class="cmd-detail">${c.detail}${c.example ? `<div class="example">${c.example}</div>` : ''}<button class="quiz-restart-btn" style="margin:8px 0 0;display:inline-block;padding:4px 16px;font-size:12px;" onclick="event.stopPropagation();markStudied('${c.name}')">✅ 标记为已学</button></div>
+    </div>`).join('');
+  updateProgress();
+}
+function catLabel(cat) { const m = { arch: '🏗️ 架构', config: '⚙️ 配置', market: '🏪 市场', dev: '🛠️ 开发' }; return m[cat] || cat; }
+function toggleDetail(el) { const d = el.querySelector('.cmd-detail'); const o = d.classList.contains('show'); document.querySelectorAll('.cmd-detail.show').forEach(e => e.classList.remove('show')); if (!o) { d.classList.add('show'); markStudied(el.dataset.name, true); } }
+function markStudied(name, s) { studiedSet.add(name); updateProgress(); }
+function updateProgress() { const t = COMMANDS.length, d = studiedSet.size; document.getElementById('progressBar').style.width = Math.min(100, Math.round((d/t)*100))+'%'; document.getElementById('progressText').textContent = d+' / '+t; }
+
+function renderQuiz() {
+  const area = document.getElementById('quizArea'), s = quizState;
+  if (s.current >= QUIZ.length) { const p = Math.round((s.score/QUIZ.length)*100); area.innerHTML = `<div class="quiz-card fade-in" style="text-align:center;"><div style="font-size:24px;margin-bottom:8px;">🎉</div><div class="quiz-score">${s.score} / ${QUIZ.length}</div><div style="color:var(--text2);font-size:16px;margin-bottom:8px;">正确率 ${p}%</div>${p===100?'<p style="color:var(--green);">完美！插件系统全部掌握！</p>':p>=70?'<p style="color:var(--accent2);">很好！再复习一下薄弱的地方吧。</p>':'<p style="color:var(--orange);">继续加油，多看看概念浏览器里的内容。</p>'}<button class="quiz-next-btn" onclick="resetQuiz()">🔄 重新测试</button></div>`; return; }
+  const q = QUIZ[s.current];
+  area.innerHTML = `<div class="quiz-progress">${QUIZ.map((_,i)=>`<div class="quiz-dot ${i===s.current?'active':s.results[i]===true?'correct':s.results[i]===false?'wrong':''}"></div>`).join('')}</div><div class="quiz-card fade-in"><div style="text-align:center;color:var(--text2);font-size:13px;margin-bottom:8px;">第 ${s.current+1} / ${QUIZ.length} 题</div><div class="quiz-q">${q.q}</div><div class="quiz-options" id="quizOptions">${q.options.map((o,i)=>`<button class="quiz-opt" data-idx="${i}" onclick="answerQuiz(${i})">${o}</button>`).join('')}</div><div class="quiz-feedback" id="quizFeedback"></div><button class="quiz-next-btn" id="quizNextBtn" style="display:none;" onclick="nextQuiz()">下一题 →</button></div>`;
+}
+function answerQuiz(idx) { const s=quizState; if(s.answered)return; s.answered=true; const q=QUIZ[s.current]; document.querySelectorAll('.quiz-opt').forEach((el,i)=>{el.classList.add('disabled');if(i===q.answer)el.classList.add('correct');if(i===idx&&idx!==q.answer)el.classList.add('wrong');if(i===idx)el.classList.add('selected');}); const fb=document.getElementById('quizFeedback'); if(idx===q.answer){s.score++;s.results[s.current]=true;fb.className='quiz-feedback show correct';fb.textContent='✅ 正确！';}else{s.results[s.current]=false;fb.className='quiz-feedback show wrong';fb.textContent='❌ 正确答案是：'+q.options[q.answer];} document.getElementById('quizNextBtn').style.display='block';updateProgress();}
+function nextQuiz() { quizState.current++;quizState.answered=false;renderQuiz(); }
+function resetQuiz() { quizState={current:0,score:0,answered:false,results:[]};renderQuiz(); }
+
+function renderFlashcards() { const s=fcState;const fc=FLASHCARDS[s.current];document.getElementById('fcArea').innerHTML=`<div class="fc-card" onclick="flipCard()"><div class="fc-label">${s.flipped?'答案':'问题'}</div><div class="fc-question">${s.flipped?'':fc.q}</div><div class="fc-answer ${s.flipped?'show':''}">${s.flipped?fc.a:''}</div><div class="fc-hint">${s.flipped?'点击回到问题':'点击翻转卡片'}</div></div><div class="fc-controls"><button class="fc-btn prev" onclick="prevCard()">← 上一张</button><button class="fc-btn next" onclick="nextCard()">下一张 →</button></div><div class="fc-progress">${s.current+1} / ${FLASHCARDS.length}</div>`; }
+function flipCard() { fcState.flipped=!fcState.flipped;renderFlashcards(); }
+function nextCard() { if(fcState.current<FLASHCARDS.length-1)fcState.current++;else fcState.current=0;fcState.flipped=false;renderFlashcards(); }
+function prevCard() { if(fcState.current>0)fcState.current--;else fcState.current=FLASHCARDS.length-1;fcState.flipped=false;renderFlashcards(); }
+
+function renderBuilder(preset) {
+  const input=document.getElementById('builderInput'),preview=document.getElementById('builderPreview');
+  input.value=PRESETS[preset]||preset;const text=input.value;let html='';
+  const n=text.match(/"name":\s*"([^"]+)"/);const v=text.match(/"version":\s*"([^"]+)"/);const d=text.match(/"description":\s*"([^"]+)"/);const sk=text.match(/"skills"/);const mc=text.match(/"mcp_servers"/);const hk=text.match(/"hooks"/);const th=text.match(/"themes"/);const pm=text.match(/"permissions"/);
+  if(n)html+=`<div>插件名：<span class="highlight">${n[1]}</span></div>`;if(v)html+=`<div>版本：${v[1]}</div>`;if(d)html+=`<div style="color:var(--text2);">${d[1]}</div>`;
+  const parts=[];if(sk)parts.push('📄 Skills');if(mc)parts.push('🔌 MCP');if(hk)parts.push('🪝 Hooks');if(th)parts.push('🎨 主题');if(pm)parts.push('🔑 权限');
+  if(parts.length)html+=`<div style="margin-top:4px;">组件：${parts.join('、')}</div>`;
+  if(!n)html='<span style="color:var(--text2);">输入 plugin.json 即可预览</span>';
+  preview.innerHTML=html||'<span style="color:var(--text2);">输入 plugin.json 即可预览</span>';
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn=>{btn.addEventListener('click',()=>{document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));btn.classList.add('active');document.getElementById('tab-'+btn.dataset.tab).classList.add('active');if(btn.dataset.tab==='quiz')renderQuiz();if(btn.dataset.tab==='flashcards')renderFlashcards();if(btn.dataset.tab==='builder')renderBuilder('basic');});});
+document.getElementById('cmdSearch').addEventListener('input',renderCommands);
+document.querySelectorAll('.cat-btn').forEach(btn=>{btn.addEventListener('click',()=>{document.querySelectorAll('.cat-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');currentCat=btn.dataset.cat;renderCommands();});});
+document.getElementById('builderInput').addEventListener('input',()=>renderBuilder(document.getElementById('builderInput').value));
+document.querySelectorAll('.builder-preset-btn').forEach(btn=>{btn.addEventListener('click',()=>renderBuilder(btn.dataset.preset));});
+renderCommands();
+</script>
+</body>
+</html>

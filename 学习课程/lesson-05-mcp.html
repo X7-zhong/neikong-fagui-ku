@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MCP (Model Context Protocol) - 互动学习</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d1117;
+    --bg-card: #161b22;
+    --bg-hover: #1c2333;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-dim: #8b949e;
+    --accent: #58a6ff;
+    --accent-glow: rgba(88,166,255,0.15);
+    --green: #3fb950;
+    --orange: #d29922;
+    --red: #f85149;
+    --purple: #bc8cff;
+    --cyan: #39d2c0;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --font: 'Segoe UI','SF Pro Display',-apple-system,BlinkMacSystemFont,sans-serif;
+    --mono: 'JetBrains Mono','Cascadia Code','Fira Code','Consolas',monospace;
+  }
+  html { font-size: 15px; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    line-height: 1.6;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: linear-gradient(135deg,#0d1117 0%,#161b22 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 1.25rem 2rem 0.75rem;
+    text-align: center;
+  }
+  header h1 { font-size: 1.65rem; font-weight: 700; letter-spacing: -0.02em; }
+  header h1 span { color: var(--accent); }
+  header p { color: var(--text-dim); font-size: 0.9rem; margin-top: 0.2rem; }
+  header .meta-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 0.6rem; }
+  header .meta-badges span {
+    display: inline-flex; align-items: center; gap: 0.3rem;
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 20px; padding: 0.2rem 0.75rem;
+    font-size: 0.75rem; color: var(--text-dim);
+  }
+  .badge-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .badge-dot.blue  { background: var(--accent); }
+  .badge-dot.green { background: var(--green); }
+  .badge-dot.purple{ background: var(--purple); }
+  .tab-nav {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    padding: 0 1.5rem;
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(8px);
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    padding: 0.75rem 1.25rem;
+    background: none; border: none; color: var(--text-dim);
+    font-size: 0.85rem; font-weight: 500;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    font-family: var(--font);
+    display: flex; align-items: center; gap: 0.4rem;
+    white-space: nowrap;
+  }
+  .tab-btn:hover { color: var(--text); background: var(--bg-hover); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-btn .icon { font-size: 1.1rem; }
+  .tab-content { display: none; padding: 1.5rem 2rem 3rem; max-width: 1100px; margin: 0 auto; width: 100%; }
+  .tab-content.active { display: block; }
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1rem;
+  }
+  .card h3 { font-size: 1.05rem; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem; }
+  .card p, .card li { color: var(--text-dim); font-size: 0.9rem; }
+  .card ul { padding-left: 1.2rem; }
+  .card ul li { margin-bottom: 0.3rem; }
+  code, .cmd {
+    font-family: var(--mono);
+    background: rgba(88,166,255,0.1);
+    color: var(--cyan);
+    padding: 0.1em 0.4em;
+    border-radius: 4px;
+    font-size: 0.85em;
+  }
+  pre {
+    font-family: var(--mono);
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 1rem;
+    overflow-x: auto;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--text);
+    margin: 0.75rem 0;
+  }
+  .cmd-group { margin-bottom: 1.5rem; }
+  .cmd-group h3 {
+    font-size: 0.95rem;
+    color: var(--accent);
+    margin-bottom: 0.6rem;
+    padding-bottom: 0.3rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .cmd-item {
+    display: flex; align-items: baseline;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid rgba(48,54,61,0.4);
+    gap: 0.75rem;
+  }
+  .cmd-item:last-child { border-bottom: none; }
+  .cmd-item code { min-width: 200px; flex-shrink: 0; font-size: 0.82rem; }
+  .cmd-item .desc { color: var(--text-dim); font-size: 0.85rem; }
+  .cmd-item .tag {
+    display: inline-block;
+    font-size: 0.65rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: 10px;
+    background: rgba(88,166,255,0.12);
+    color: var(--accent);
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .cmd-item .tag.daily { background: rgba(63,185,80,0.12); color: var(--green); }
+  .cmd-item .tag.chat  { background: rgba(88,166,255,0.12); color: var(--accent); }
+  .cmd-item .tag.file  { background: rgba(210,153,34,0.12); color: var(--orange); }
+  .cmd-item .tag.undo  { background: rgba(248,81,73,0.12); color: var(--red); }
+  .cmd-item .tag.adv   { background: rgba(188,140,255,0.12); color: var(--purple); }
+  .search-box {
+    width: 100%;
+    padding: 0.7rem 1rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 0.9rem;
+    font-family: var(--font);
+    margin-bottom: 1rem;
+    outline: none;
+    transition: border 0.2s;
+  }
+  .search-box:focus { border-color: var(--accent); }
+  .search-box::placeholder { color: var(--text-dim); }
+  .filter-bar { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .filter-btn {
+    padding: 0.3rem 0.9rem;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: var(--font);
+  }
+  .filter-btn:hover { border-color: var(--accent); color: var(--text); }
+  .filter-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .quiz-progress { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem; }
+  .quiz-progress .bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .quiz-progress .bar-fill { height: 100%; background: linear-gradient(90deg,var(--accent),var(--purple)); border-radius: 3px; transition: width 0.4s; }
+  .quiz-progress .label { color: var(--text-dim); font-size: 0.8rem; white-space: nowrap; }
+  .quiz-question { margin-bottom: 1.5rem; }
+  .quiz-question .q-text { font-size: 1rem; font-weight: 600; margin-bottom: 0.75rem; }
+  .quiz-question .q-text .q-num { color: var(--accent); margin-right: 0.5rem; }
+  .quiz-option {
+    display: block; width: 100%; text-align: left;
+    padding: 0.7rem 1rem; margin-bottom: 0.4rem;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); color: var(--text);
+    font-size: 0.85rem; cursor: pointer;
+    transition: all 0.2s; font-family: var(--font);
+  }
+  .quiz-option:hover { border-color: var(--accent); background: var(--bg-hover); }
+  .quiz-option.selected { border-color: var(--accent); background: var(--accent-glow); }
+  .quiz-option.correct { border-color: var(--green); background: rgba(63,185,80,0.12); color: var(--green); }
+  .quiz-option.wrong { border-color: var(--red); background: rgba(248,81,73,0.12); color: var(--red); }
+  .quiz-option:disabled { cursor: default; opacity: 0.85; }
+  .quiz-result { text-align: center; padding: 2rem; }
+  .quiz-result .score {
+    font-size: 3rem; font-weight: 800;
+    background: linear-gradient(135deg,var(--accent),var(--purple));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .quiz-result .sub { color: var(--text-dim); margin-top: 0.5rem; }
+  .quiz-result .detail { color: var(--text-dim); font-size: 0.85rem; margin-top: 0.3rem; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    padding: 0.6rem 1.5rem; border-radius: var(--radius-sm);
+    border: none; font-size: 0.85rem; font-weight: 600;
+    cursor: pointer; transition: all 0.2s; font-family: var(--font);
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { filter: brightness(1.15); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+  .flash-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem; }
+  .flash-meta .count { color: var(--text-dim); font-size: 0.85rem; }
+  .flash-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 2.5rem 2rem;
+    min-height: 220px; cursor: pointer;
+    transition: all 0.3s;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; user-select: none; position: relative;
+  }
+  .flash-card:hover { border-color: var(--accent); box-shadow: 0 0 30px var(--accent-glow); }
+  .flash-card .front, .flash-card .back { width: 100%; }
+  .flash-card .back { display: none; }
+  .flash-card.flipped .front { display: none; }
+  .flash-card.flipped .back { display: block; }
+  .flash-card .hint { position: absolute; bottom: 0.75rem; font-size: 0.7rem; color: var(--text-dim); }
+  .flash-card .label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); margin-bottom: 0.5rem; }
+  .flash-card .front h3 { font-size: 1.2rem; margin-bottom: 0.5rem; }
+  .flash-card .front p { color: var(--text-dim); font-size: 0.9rem; max-width: 500px; }
+  .flash-card .back h3 { font-size: 1.1rem; margin-bottom: 0.75rem; color: var(--green); }
+  .flash-card .back p, .flash-card .back li { color: var(--text); font-size: 0.9rem; text-align: left; max-width: 550px; margin: 0 auto; }
+  .flash-card .back ul { text-align: left; display: inline-block; padding-left: 1.2rem; }
+  .flash-card .back ul li { margin-bottom: 0.3rem; }
+  .flash-card .back code { font-size: 0.82rem; }
+  .flash-nav { display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 1rem; }
+  .flash-nav button {
+    padding: 0.5rem 1.2rem; border-radius: var(--radius-sm);
+    border: 1px solid var(--border); background: var(--bg-card);
+    color: var(--text); cursor: pointer; font-family: var(--font);
+    transition: all 0.2s;
+  }
+  .flash-nav button:hover { border-color: var(--accent); color: var(--accent); }
+  .flash-nav button:disabled { opacity: 0.4; cursor: default; }
+  .flash-nav .pos { color: var(--text-dim); font-size: 0.85rem; }
+  .builder-section { margin-bottom: 1.5rem; }
+  .form-group { margin-bottom: 0.75rem; }
+  .form-group label { display: block; font-size: 0.82rem; color: var(--text-dim); margin-bottom: 0.25rem; font-weight: 500; }
+  .form-group input, .form-group select {
+    width: 100%; padding: 0.55rem 0.75rem;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); color: var(--text);
+    font-size: 0.85rem; font-family: var(--mono);
+    outline: none; transition: border 0.2s;
+  }
+  .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+  .builder-preview {
+    background: #0d1117; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 1rem;
+    overflow-x: auto; font-family: var(--mono);
+    font-size: 0.78rem; line-height: 1.55; max-height: 500px; overflow-y: auto;
+  }
+  .inline-tag { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 4px; font-size: 0.65rem; font-weight: 500; }
+  .tag-http { background: rgba(57,210,192,0.15); color: var(--cyan); }
+  .tag-stdio { background: rgba(188,140,255,0.15); color: var(--purple); }
+  .tag-sse { background: rgba(210,153,34,0.15); color: var(--orange); }
+  .toast {
+    position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%);
+    padding: 0.6rem 1.5rem; border-radius: var(--radius-sm);
+    background: var(--bg-card); border: 1px solid var(--border);
+    color: var(--text); font-size: 0.85rem;
+    opacity: 0; transition: opacity 0.3s; z-index: 999; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+  @media (max-width: 768px) {
+    header { padding: 1rem 1rem 0.5rem; }
+    header h1 { font-size: 1.25rem; }
+    .tab-nav { padding: 0 0.5rem; overflow-x: auto; flex-wrap: nowrap; }
+    .tab-btn { padding: 0.6rem 0.8rem; font-size: 0.78rem; }
+    .tab-content { padding: 1rem; }
+    .cmd-item { flex-wrap: wrap; }
+    .cmd-item code { min-width: 100%; }
+    .cmd-item .tag { margin-left: 0; }
+    .flash-card { padding: 1.5rem 1rem; min-height: 180px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>✦ <span>MCP</span> Model Context Protocol</h1>
+  <p>第 5 课 — 标准化的外部工具与数据访问协议</p>
+  <div class="meta-badges">
+    <span><span class="badge-dot blue"></span> Claude Code v2.1.131</span>
+    <span><span class="badge-dot green"></span> 更新时间: 2026-05</span>
+    <span><span class="badge-dot purple"></span> 17 个知识点</span>
+  </div>
+</header>
+
+<nav class="tab-nav" role="tablist">
+  <button class="tab-btn active" data-tab="browse" role="tab"><span class="icon">⌘</span> 命令浏览器</button>
+  <button class="tab-btn" data-tab="quiz" role="tab"><span class="icon">✎</span> 测验</button>
+  <button class="tab-btn" data-tab="flash" role="tab"><span class="icon">◈</span> 闪卡</button>
+  <button class="tab-btn" data-tab="builder" role="tab"><span class="icon">⊞</span> 构建器</button>
+</nav>
+
+<!-- ========== TAB 1: 命令浏览器 ========== -->
+<div class="tab-content active" id="tab-browse" role="tabpanel">
+  <div class="card" style="margin-bottom:1.25rem;">
+    <h3>ℹ MCP 快速概览</h3>
+    <p>MCP (Model Context Protocol) 是 Claude 访问外部工具、API 和实时数据的标准化协议。与仅存储静态数据的 Memory 不同，MCP 提供对实时变化的动态数据的访问。支持 <strong>HTTP</strong>（推荐）、<strong>Stdio</strong>（本地）和 <strong>SSE</strong>（已弃用）三种传输类型。</p>
+  </div>
+
+  <input type="text" class="search-box" id="cmd-search" placeholder="搜索命令..." oninput="filterCommands()">
+
+  <div class="filter-bar" id="cmd-filters">
+    <button class="filter-btn active" data-filter="all" onclick="setCmdFilter('all')">全部</button>
+    <button class="filter-btn" data-filter="daily" onclick="setCmdFilter('daily')">每日</button>
+    <button class="filter-btn" data-filter="chat" onclick="setCmdFilter('chat')">对话</button>
+    <button class="filter-btn" data-filter="file" onclick="setCmdFilter('file')">文件</button>
+    <button class="filter-btn" data-filter="undo" onclick="setCmdFilter('undo')">撤销</button>
+    <button class="filter-btn" data-filter="adv" onclick="setCmdFilter('adv')">高级</button>
+  </div>
+
+  <div class="cmd-group" data-cat="daily">
+    <h3>🔹 每日命令</h3>
+    <div class="cmd-item"><code>/mcp</code><span class="desc">列出已连接的 MCP 服务器，触发 OAuth 流程，检查连接状态（v2.1.128+ 显示工具计数）</span><span class="tag daily">每日</span></div>
+    <div class="cmd-item"><code>/mcp__github__list_prs</code><span class="desc">MCP Prompt 格式: <code>/mcp__&lt;server&gt;__&lt;prompt&gt;</code></span><span class="tag daily">每日</span></div>
+    <div class="cmd-item"><code>@server-name:protocol://path</code><span class="desc">MCP 资源 @ 提及，如 <code>@database:postgres://mydb/users</code></span><span class="tag daily">每日</span></div>
+  </div>
+
+  <div class="cmd-group" data-cat="chat">
+    <h3>🔹 对话命令</h3>
+    <div class="cmd-item"><code>claude mcp add</code><span class="desc">添加 MCP 服务器。支持 <code>--transport http|stdio|sse</code>、<code>--env</code>、<code>--header</code></span><span class="tag chat">对话</span></div>
+    <div class="cmd-item"><code>claude mcp list</code><span class="desc">列出所有已配置的 MCP 服务器及状态</span><span class="tag chat">对话</span></div>
+    <div class="cmd-item"><code>claude mcp get &lt;name&gt;</code><span class="desc">获取特定 MCP 服务器的详细配置</span><span class="tag chat">对话</span></div>
+    <div class="cmd-item"><code>claude mcp remove &lt;name&gt;</code><span class="desc">移除指定的 MCP 服务器</span><span class="tag chat">对话</span></div>
+  </div>
+
+  <div class="cmd-group" data-cat="file">
+    <h3>🔹 文件/配置命令</h3>
+    <div class="cmd-item"><code>claude mcp add --transport stdio myserver -- npx ...</code><span class="desc">Stdio 传输添加本地 MCP 服务器（<code>--</code> 后接启动命令）</span><span class="tag file">文件</span></div>
+    <div class="cmd-item"><code>claude mcp add --transport http name url --header ...</code><span class="desc">HTTP 传输添加远程 MCP 服务器</span><span class="tag file">文件</span></div>
+    <div class="cmd-item"><code>claude mcp add-from-claude-desktop</code><span class="desc">从 Claude Desktop 导入 MCP 配置</span><span class="tag file">文件</span></div>
+  </div>
+
+  <div class="cmd-group" data-cat="undo">
+    <h3>🔹 重置/撤销</h3>
+    <div class="cmd-item"><code>claude mcp reset-project-choices</code><span class="desc">重置项目级别 MCP 审批选择</span><span class="tag undo">撤销</span></div>
+  </div>
+
+  <div class="cmd-group" data-cat="adv">
+    <h3>🔹 高级命令</h3>
+    <div class="cmd-item"><code>claude mcp serve</code><span class="desc">Claude Code 自身作为 MCP 服务器启动（基于 stdio）</span><span class="tag adv">高级</span></div>
+    <div class="cmd-item"><code>export MAX_MCP_OUTPUT_TOKENS=50000</code><span class="desc">配置 MCP 输出上限（默认警告 10K，截断 25K）</span><span class="tag adv">高级</span></div>
+    <div class="cmd-item"><code>export ENABLE_TOOL_SEARCH=true</code><span class="desc">启用 MCP 工具搜索（工具描述超上下文 10% 时自动）</span><span class="tag adv">高级</span></div>
+    <div class="cmd-item"><code>export ENABLE_CLAUDEAI_MCP_SERVERS=false</code><span class="desc">禁用 Claude.ai MCP 服务器</span><span class="tag adv">高级</span></div>
+  </div>
+
+  <div class="card" style="margin-top:1rem;">
+    <h3>💡 传输类型速查</h3>
+    <table style="width:100%;border-collapse:collapse;font-size:0.85rem;">
+      <tr style="border-bottom:1px solid var(--border);color:var(--text-dim);">
+        <th style="text-align:left;padding:0.4rem 0.5rem;">类型</th>
+        <th style="text-align:left;padding:0.4rem 0.5rem;">状态</th>
+        <th style="text-align:left;padding:0.4rem 0.5rem;">适用场景</th>
+      </tr>
+      <tr style="border-bottom:1px solid rgba(48,54,61,0.4);">
+        <td style="padding:0.4rem 0.5rem;"><span class="inline-tag tag-http">HTTP</span></td>
+        <td style="padding:0.4rem 0.5rem;color:var(--green);">推荐</td>
+        <td style="padding:0.4rem 0.5rem;color:var(--text-dim);">远程服务、生产环境、OAuth 认证</td>
+      </tr>
+      <tr style="border-bottom:1px solid rgba(48,54,61,0.4);">
+        <td style="padding:0.4rem 0.5rem;"><span class="inline-tag tag-stdio">Stdio</span></td>
+        <td style="padding:0.4rem 0.5rem;color:var(--accent);">支持</td>
+        <td style="padding:0.4rem 0.5rem;color:var(--text-dim);">本地服务器、开发环境、npx 直接启动</td>
+      </tr>
+      <tr>
+        <td style="padding:0.4rem 0.5rem;"><span class="inline-tag tag-sse">SSE</span></td>
+        <td style="padding:0.4rem 0.5rem;color:var(--red);">已弃用</td>
+        <td style="padding:0.4rem 0.5rem;color:var(--text-dim);">遗留系统，建议迁移至 HTTP</td>
+      </tr>
+    </table>
+  </div>
+</div>
+
+<!-- ========== TAB 2: 测验 ========== -->
+<div class="tab-content" id="tab-quiz" role="tabpanel">
+  <div class="quiz-progress" id="quiz-progress">
+    <span class="label" id="quiz-label">0 / 0</span>
+    <div class="bar"><div class="bar-fill" id="quiz-bar" style="width:0%"></div></div>
+  </div>
+  <div id="quiz-area"></div>
+</div>
+
+<!-- ========== TAB 3: 闪卡 ========== -->
+<div class="tab-content" id="tab-flash" role="tabpanel">
+  <div class="flash-meta">
+    <span class="count" id="flash-count">共 0 张</span>
+    <button class="btn btn-outline" onclick="shuffleFlashcards()">🔀 随机排序</button>
+  </div>
+  <div class="flash-card" id="flash-card" onclick="flipCard()">
+    <div class="front" id="flash-front"></div>
+    <div class="back" id="flash-back"></div>
+    <div class="hint">点击翻转</div>
+  </div>
+  <div class="flash-nav">
+    <button id="flash-prev" onclick="navFlash(-1)">◀ 上一张</button>
+    <span class="pos" id="flash-pos">1 / 1</span>
+    <button id="flash-next" onclick="navFlash(1)">下一张 ▶</button>
+  </div>
+</div>
+
+<!-- ========== TAB 4: 构建器 ========== -->
+<div class="tab-content" id="tab-builder" role="tabpanel">
+  <div class="card" style="margin-bottom:1.25rem;">
+    <h3>🔧 .mcp.json 配置生成器</h3>
+    <p>填写下方表单，生成项目级别的 MCP 服务器配置文件。支持环境变量展开 (<code>${VAR}</code> / <code>${VAR:-default}</code>) 和 alwaysLoad 选项。</p>
+  </div>
+
+  <div class="builder-section">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+      <div>
+        <div class="form-group">
+          <label>服务器名称</label>
+          <input id="bld-name" value="github" oninput="buildPreview()">
+        </div>
+        <div class="form-group">
+          <label>传输类型</label>
+          <select id="bld-transport" onchange="buildPreview()">
+            <option value="stdio">Stdio</option>
+            <option value="http">HTTP</option>
+            <option value="sse">SSE（已弃用）</option>
+          </select>
+        </div>
+        <div class="form-group" id="bld-cmd-group">
+          <label>命令 / URL</label>
+          <input id="bld-command" value="npx @modelcontextprotocol/server-github" oninput="buildPreview()">
+        </div>
+      </div>
+      <div>
+        <div class="form-group">
+          <label>环境变量 / 请求头 (JSON)</label>
+          <input id="bld-env" value='{"GITHUB_TOKEN":"${GITHUB_TOKEN}"}' oninput="buildPreview()">
+        </div>
+        <div class="form-group">
+          <label>参数 (args, 逗号分隔)</label>
+          <input id="bld-args" oninput="buildPreview()" placeholder="留空则无额外参数">
+        </div>
+        <div class="form-group" style="display:flex;align-items:center;gap:0.5rem;">
+          <input type="checkbox" id="bld-alwaysLoad" onchange="buildPreview()" style="width:auto;">
+          <label for="bld-alwaysLoad" style="margin:0;">alwaysLoad — 始终加载此服务器工具</label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="builder-section">
+    <label style="display:block;font-size:0.82rem;color:var(--text-dim);margin-bottom:0.4rem;">📄 生成的 .mcp.json</label>
+    <div class="builder-preview" id="bld-preview"></div>
+  </div>
+
+  <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+    <button class="btn btn-primary" onclick="copyPreview()">📋 复制配置</button>
+    <button class="btn btn-outline" onclick="loadPreset('github')">GitHub 预设</button>
+    <button class="btn btn-outline" onclick="loadPreset('database')">数据库预设</button>
+    <button class="btn btn-outline" onclick="loadPreset('filesystem')">文件系统预设</button>
+    <button class="btn btn-outline" onclick="loadPreset('multi')">多 MCP 预设</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ===== Tab 切换 ===== */
+  const tabBtns = document.querySelectorAll('.tab-btn');
+  const tabContents = {
+    browse: document.getElementById('tab-browse'),
+    quiz: document.getElementById('tab-quiz'),
+    flash: document.getElementById('tab-flash'),
+    builder: document.getElementById('tab-builder')
+  };
+
+  tabBtns.forEach(btn => {
+    btn.addEventListener('click', function() {
+      const tab = this.dataset.tab;
+      tabBtns.forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      Object.values(tabContents).forEach(tc => tc.classList.remove('active'));
+      tabContents[tab].classList.add('active');
+    });
+  });
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._hide);
+    t._hide = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  /* ===== 命令搜索过滤 ===== */
+  window.filterCommands = function() {
+    const q = document.getElementById('cmd-search').value.toLowerCase();
+    const activeFilter = document.querySelector('.filter-btn.active');
+    const cat = activeFilter ? activeFilter.dataset.filter : 'all';
+    document.querySelectorAll('.cmd-group').forEach(g => {
+      let showGroup = false;
+      g.querySelectorAll('.cmd-item').forEach(item => {
+        const code = item.querySelector('code').textContent.toLowerCase();
+        const desc = item.querySelector('.desc').textContent.toLowerCase();
+        const matches = q === '' || code.includes(q) || desc.includes(q);
+        const catMatch = cat === 'all' || g.dataset.cat === cat;
+        item.style.display = matches && catMatch ? 'flex' : 'none';
+        if (matches && catMatch) showGroup = true;
+      });
+      g.style.display = showGroup ? 'block' : 'none';
+    });
+  };
+
+  window.setCmdFilter = function(cat) {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    document.querySelector(`.filter-btn[data-filter="${cat}"]`).classList.add('active');
+    window.filterCommands();
+  };
+
+  /* ===== 测验 ===== */
+  const quizData = [
+    { q: 'MCP 推荐的传输类型是什么？', opts: ['HTTP（默认推荐）', 'Stdio', 'SSE', 'WebSocket'], ans: 0 },
+    { q: '哪个 MCP 配置作用域需要团队成员审批？', opts: ['Local (项目路径下 ~/.claude.json)', 'Project (.mcp.json)', 'User (~/.claude.json)', '所有作用域都需要审批'], ans: 1 },
+    { q: 'MCP 与 Memory 的关键区别是什么？', opts: ['MCP 更快', 'MCP 提供实时外部数据访问，Memory 存储静态持久数据', 'Memory 支持更多数据类型', '没有区别'], ans: 1 },
+    { q: 'MCP 输出在多少 tokens 时发出警告？', opts: ['5,000 tokens', '10,000 tokens', '25,000 tokens', '50,000 tokens'], ans: 1 },
+    { q: 'MCP 输出的默认截断阈值是多少？', opts: ['10,000 tokens', '25,000 tokens', '50,000 tokens', '100,000 tokens'], ans: 1 },
+    { q: 'claude mcp serve 命令的作用是什么？', opts: ['启动监控仪表板', '将 Claude Code 自身作为 MCP 服务器供其他应用连接', '测试所有连接', '从远程仓库下载配置'], ans: 1 },
+    { q: 'MCP Prompt 的正确调用格式是？', opts: ['/server_prompt', '/prompt__server__name', '/mcp__server__prompt', '/mcp-server-prompt'], ans: 2 },
+    { q: 'MCP 工具搜索在什么条件下自动启用？', opts: ['始终启用', '工具描述超过上下文窗口的 10% 时', '仅当用户手动启用时', '连接超过 5 个服务器时'], ans: 1 },
+    { q: 'alwaysLoad: true 的作用是什么？', opts: ['使服务器自动更新', '跳过工具搜索，始终加载该服务器工具', '增加输出限制', '启用 OAuth 刷新'], ans: 1 },
+    { q: 'OAuth 2.0 令牌存储在哪里？', opts: ['配置文件中', '系统密钥链中', '环境变量中', 'Git 仓库中'], ans: 1 },
+    { q: 'Windows 上使用 npx stdio MCP 的推荐做法？', opts: ['使用 WSL', '使用 cmd /c 前缀', '使用 PowerShell', '使用 HTTP 代替'], ans: 1 },
+    { q: 'Managed MCP 中同时匹配 allow 和 deny 规则时，谁优先？', opts: ['allow 优先', 'deny 优先', '按文件顺序', '随机选择'], ans: 1 }
+  ];
+
+  let quizState = { answers: [], submitted: false };
+
+  function renderQuiz() {
+    const area = document.getElementById('quiz-area');
+    if (quizState.submitted) {
+      let correct = quizState.answers.filter((a,i) => a === quizData[i].ans).length;
+      const pct = Math.round((correct / quizData.length) * 100);
+      let grade = pct >= 90 ? '优秀！' : pct >= 70 ? '不错！' : pct >= 50 ? '继续加油' : '需要复习';
+      area.innerHTML = `
+        <div class="quiz-result">
+          <div class="score">${correct}/${quizData.length}</div>
+          <div class="sub">${pct}% — ${grade}</div>
+          <div class="detail">已完成全部 ${quizData.length} 道题目</div>
+          <br>
+          <button class="btn btn-primary" onclick="resetQuiz()">🔄 重新测验</button>
+        </div>`;
+      document.getElementById('quiz-label').textContent = `${quizData.length} / ${quizData.length}`;
+      document.getElementById('quiz-bar').style.width = '100%';
+      return;
+    }
+    let html = '';
+    quizData.forEach((item, idx) => {
+      const selected = quizState.answers[idx];
+      html += `<div class="quiz-question" data-idx="${idx}">`;
+      html += `<div class="q-text"><span class="q-num">${idx+1}.</span>${item.q}</div>`;
+      item.opts.forEach((opt, oi) => {
+        let cls = 'quiz-option';
+        if (selected !== undefined) {
+          if (oi === item.ans) cls += ' correct';
+          else if (oi === selected && oi !== item.ans) cls += ' wrong';
+          else cls += ' disabled';
+        }
+        if (selected === oi) cls += ' selected';
+        const disabled = selected !== undefined ? 'disabled' : '';
+        html += `<button class="${cls}" data-qi="${idx}" data-oi="${oi}" ${disabled}>${opt}</button>`;
+      });
+      html += '</div>';
+    });
+    const answered = quizState.answers.filter(a => a !== undefined).length;
+    html += `<div style="text-align:center;margin-top:0.5rem;">
+      <button class="btn btn-primary" onclick="submitQuiz()" ${answered < quizData.length ? 'disabled style="opacity:0.5"' : ''}>✅ 提交答案</button>
+    </div>`;
+    area.innerHTML = html;
+    area.querySelectorAll('.quiz-option:not(:disabled)').forEach(btn => {
+      btn.addEventListener('click', function() {
+        quizState.answers[parseInt(this.dataset.qi)] = parseInt(this.dataset.oi);
+        renderQuiz();
+      });
+    });
+    const a2 = quizState.answers.filter(a => a !== undefined).length;
+    document.getElementById('quiz-label').textContent = `${a2} / ${quizData.length}`;
+    document.getElementById('quiz-bar').style.width = `${(a2 / quizData.length) * 100}%`;
+  }
+
+  window.submitQuiz = function() { quizState.submitted = true; renderQuiz(); };
+  window.resetQuiz = function() { quizState = { answers: [], submitted: false }; renderQuiz(); };
+
+  /* ===== 闪卡 ===== */
+  const flashData = [
+    { front: 'MCP 的三种传输类型', back: '<ul><li><strong>HTTP</strong> (推荐) — 远程服务，支持 OAuth</li><li><strong>Stdio</strong> — 本地服务器，通过 npx 启动</li><li><strong>SSE</strong> (已弃用) — 遗留系统</li></ul>' },
+    { front: 'MCP 配置作用域', back: '<ul><li><strong>Local</strong> (默认) — ~/.claude.json 项目路径下，仅本人</li><li><strong>Project</strong> — .mcp.json 入 Git，需团队审批</li><li><strong>User</strong> — ~/.claude.json，跨项目可用</li><li>层级: Local &gt; Project &gt; User</li></ul>' },
+    { front: '常见 MCP 服务器', back: '<ul><li><strong>Filesystem</strong> — 文件操作</li><li><strong>GitHub</strong> — PR/Issue/代码</li><li><strong>Database</strong> — SQL 查询</li><li><strong>Slack</strong> — 消息/频道</li><li><strong>Google Docs</strong> — 文档</li><li><strong>Asana</strong> — 项目管理</li><li><strong>Stripe</strong> — 支付</li><li><strong>Memory</strong> — 持久记忆</li></ul>' },
+    { front: 'OAuth 2.0 认证', back: '<ul><li>交互式: /mcp 触发浏览器流程</li><li>预配置: --client-id + --client-secret</li><li>令牌存系统密钥链</li><li>支持 Step-up 认证和发现缓存</li><li>支持 authServerMetadataUrl 覆盖</li></ul>' },
+    { front: 'MCP 工具搜索', back: '<p>工具描述超上下文 10% 时自动启用。环境变量 <code>ENABLE_TOOL_SEARCH</code>: auto(默认)、true、false。需 Sonnet 4+ 或 Opus 4+。</p>' },
+    { front: 'MCP 输出限制', back: '<ul><li><strong>警告</strong>: 10,000 tokens</li><li><strong>截断</strong>: 25,000 tokens</li><li><strong>磁盘持久化</strong>: &gt;50,000 字符</li><li>可配置: <code>MAX_MCP_OUTPUT_TOKENS</code></li></ul>' },
+    { front: 'MCP vs Memory 决策', back: '<ul><li>需要外部数据？→ 否 → <strong>Memory</strong></li><li>数据频繁变化？→ 是 → <strong>MCP</strong></li><li>数据不常变化？→ <strong>Memory</strong></li><li>MCP: 实时 API/数据库/服务</li><li>Memory: 偏好/上下文/历史</li></ul>' },
+    { front: 'claude mcp serve', back: '<p>将 Claude Code 自身作为 stdio MCP 服务器启动。其他应用可连接。构建多 Agent 工作流：</p><pre><code>claude mcp add --transport stdio claude-agent -- claude mcp serve</code></pre>' },
+    { front: 'Managed MCP (企业)', back: '<ul><li><code>managed-mcp.json</code> 文件强制策略</li><li><strong>allowedMcpServers</strong> — 白名单</li><li><strong>deniedMcpServers</strong> — 黑名单</li><li>deny 优先于 allow</li><li>支持名称/命令/URL 匹配</li></ul>' },
+    { front: 'MCP Elicitation', back: '<p>MCP 服务器可通过交互对话框请求用户输入 (v2.1.49+)。适用于确认、选择、填写字段等场景，增加人机交互性。</p>' },
+    { front: '动态工具更新', back: '<p>MCP 服务器通过 <code>list_changed</code> 通知动态更新工具列表。添加/删除/修改工具后自动调整，无需重连或重启 Claude。</p>' },
+    { front: 'alwaysLoad', back: '<p>设置 <code>"alwaysLoad": true</code> 跳过工具搜索延迟，始终加载该服务器工具。谨慎使用——每个始终加载的工具都消耗上下文。</p>' },
+    { front: 'MCP Prompt 格式', back: '<p>格式: <code>/mcp__&lt;server&gt;__&lt;prompt&gt;</code></p><p>示例: <code>/mcp__github__review</code> 调用 GitHub review 提示词。自动注册为斜杠命令。</p>' },
+    { front: '环境变量展开', back: '<p>MCP 配置支持 <code>${VAR}</code> 和 <code>${VAR:-default}</code>，在 command/args/env/url/headers 中可用。运行时展开。</p>' },
+    { front: '代码执行解决膨胀', back: '<p>通过编写代码调用 MCP 工具（而非传递工具定义），token 从 ~150,000 降至 ~2,000（降 98.7%）。中间数据留在执行环境，不进上下文。</p>' },
+    { front: 'MCP 子 Agent 作用域', back: '<p>在 Agent frontmatter 中用 <code>mcpServers:</code> 键定义，仅在该 Agent 执行上下文中可用，不共享给父级或同级 Agent。</p>' },
+    { front: '2KB 工具描述上限', back: '<p>v2.1.84+ 对每个 MCP 服务器的工具描述和指令实施 2KB 上限。防止单个服务器消耗过多上下文。</p>' }
+  ];
+
+  let currentFlash = 0;
+  let flashOrder = flashData.map((_,i) => i);
+
+  function renderFlash(idx) {
+    const item = flashData[flashOrder[idx]];
+    document.getElementById('flash-front').innerHTML = `<span class="label">MCP 知识点</span><h3>${item.front}</h3>`;
+    document.getElementById('flash-back').innerHTML = `<span class="label">答案</span>${item.back}`;
+    document.getElementById('flash-pos').textContent = `${idx+1} / ${flashData.length}`;
+    document.getElementById('flash-count').textContent = `共 ${flashData.length} 张`;
+    document.getElementById('flash-prev').disabled = idx === 0;
+    document.getElementById('flash-next').disabled = idx === flashData.length - 1;
+    document.getElementById('flash-card').classList.remove('flipped');
+  }
+
+  window.flipCard = function() { document.getElementById('flash-card').classList.toggle('flipped'); };
+  window.navFlash = function(dir) {
+    const next = currentFlash + dir;
+    if (next < 0 || next >= flashData.length) return;
+    currentFlash = next;
+    renderFlash(currentFlash);
+  };
+  window.shuffleFlashcards = function() {
+    for (let i = flashOrder.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [flashOrder[i], flashOrder[j]] = [flashOrder[j], flashOrder[i]];
+    }
+    currentFlash = 0;
+    renderFlash(currentFlash);
+  };
+
+  /* ===== 构建器 ===== */
+  const presets = {
+    github: { name: 'github', transport: 'stdio', command: 'npx @modelcontextprotocol/server-github', args: '', env: '{"GITHUB_TOKEN":"${GITHUB_TOKEN}"}', alwaysLoad: false },
+    database: { name: 'database', transport: 'stdio', command: 'npx @modelcontextprotocol/server-database', args: '', env: '{"DATABASE_URL":"${DATABASE_URL}"}', alwaysLoad: false },
+    filesystem: { name: 'filesystem', transport: 'stdio', command: 'npx @modelcontextprotocol/server-filesystem', args: '/home/user/projects', env: '{}', alwaysLoad: false },
+    multi: { name: 'multi-mcp', transport: 'http', command: 'https://api.example.com/mcp', args: '', env: '{"Authorization":"Bearer ${API_KEY}"}', alwaysLoad: false }
+  };
+
+  window.loadPreset = function(name) {
+    const p = presets[name]; if (!p) return;
+    document.getElementById('bld-name').value = p.name;
+    document.getElementById('bld-transport').value = p.transport;
+    document.getElementById('bld-command').value = p.command;
+    document.getElementById('bld-args').value = p.args;
+    document.getElementById('bld-env').value = p.env;
+    document.getElementById('bld-alwaysLoad').checked = p.alwaysLoad;
+    buildPreview();
+    showToast('已加载 "' + name + '" 预设');
+  };
+
+  window.buildPreview = function() {
+    const name = document.getElementById('bld-name').value.trim() || 'my-server';
+    const transport = document.getElementById('bld-transport').value;
+    const command = document.getElementById('bld-command').value.trim();
+    const argsStr = document.getElementById('bld-args').value.trim();
+    const envStr = document.getElementById('bld-env').value.trim();
+    const alwaysLoad = document.getElementById('bld-alwaysLoad').checked;
+    let parsedEnv;
+    try { parsedEnv = envStr ? JSON.parse(envStr) : {}; } catch(e) { parsedEnv = {}; }
+    const server = {};
+    if (transport === 'http' || transport === 'sse') {
+      server.type = transport === 'sse' ? 'sse' : 'http';
+      server.url = command;
+      if (Object.keys(parsedEnv).length > 0) server.headers = parsedEnv;
+    } else {
+      const parts = command.split(/\s+/);
+      server.command = parts[0];
+      if (parts.length > 1) server.args = parts.slice(1);
+      if (argsStr) {
+        const extra = argsStr.split(',').map(s => s.trim()).filter(Boolean);
+        server.args = [...(server.args || []), ...extra];
+      }
+      if (Object.keys(parsedEnv).length > 0) server.env = parsedEnv;
+    }
+    if (alwaysLoad) server.alwaysLoad = true;
+    const config = { mcpServers: {} };
+    config.mcpServers[name] = server;
+    const json = JSON.stringify(config, null, 2);
+    document.getElementById('bld-preview').textContent = json;
+    document.getElementById('bld-preview').dataset.json = json;
+  };
+
+  window.copyPreview = function() {
+    const el = document.getElementById('bld-preview');
+    const json = el.dataset.json || el.textContent;
+    navigator.clipboard.writeText(json).then(() => showToast('已复制到剪贴板'))
+    .catch(() => {
+      const ta = document.createElement('textarea');
+      ta.value = json; document.body.appendChild(ta);
+      ta.select(); document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('已复制到剪贴板');
+    });
+  };
+
+  /* ===== 键盘导航 ===== */
+  document.addEventListener('keydown', function(e) {
+    const active = document.querySelector('.tab-btn.active');
+    if (!active) return;
+    const tabs = ['browse','quiz','flash','builder'];
+    const idx = tabs.indexOf(active.dataset.tab);
+    if (e.key === 'ArrowRight' && idx < 3) tabBtns[idx+1].click();
+    if (e.key === 'ArrowLeft' && idx > 0) tabBtns[idx-1].click();
+  });
+
+  /* ===== 初始化 ===== */
+  renderQuiz();
+  renderFlash(0);
+  buildPreview();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第4课：Subagents（子代理） — Claude Code 交互式学习</title>
+<style>
+  :root {
+    --bg-primary: #1a1a2e;
+    --bg-secondary: #16213e;
+    --bg-card: #0f3460;
+    --bg-input: #1a1a3e;
+    --text-primary: #e0e0e0;
+    --text-secondary: #a0a0c0;
+    --text-muted: #6c6c8a;
+    --accent: #4fc3f7;
+    --accent-hover: #29b6f6;
+    --accent-dim: #1a3a5c;
+    --border: #2a2a4a;
+    --border-light: #3a3a5a;
+    --success: #66bb6a;
+    --error: #ef5350;
+    --warning: #ffa726;
+    --code-bg: #0d0d1a;
+    --card-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    --radius: 10px;
+    --radius-sm: 6px;
+    --font-mono: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', Consolas, monospace;
+    --font-sans: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    line-height: 1.7;
+  }
+
+  .header {
+    background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-card) 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 24px 32px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(10px);
+  }
+  .header h1 {
+    font-size: 1.6rem;
+    font-weight: 700;
+    background: linear-gradient(90deg, var(--accent), #81d4fa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .header .subtitle {
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    margin-top: 4px;
+  }
+
+  .tab-nav {
+    display: flex;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    padding: 0 16px;
+    overflow-x: auto;
+    gap: 4px;
+    position: sticky;
+    top: 97px;
+    z-index: 99;
+    backdrop-filter: blur(10px);
+  }
+  .tab-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    padding: 14px 24px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 500;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    white-space: nowrap;
+    font-family: var(--font-sans);
+  }
+  .tab-btn:hover { color: var(--text-secondary); background: rgba(79,195,247,0.05); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); background: rgba(79,195,247,0.08); }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 24px 32px; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+  }
+  .card h2 { font-size: 1.2rem; color: var(--accent); margin-bottom: 12px; }
+  .card h3 { font-size: 1.05rem; color: var(--text-primary); margin-bottom: 8px; margin-top: 16px; }
+  .card p { color: var(--text-secondary); margin-bottom: 8px; }
+  .card ul { color: var(--text-secondary); padding-left: 20px; margin-bottom: 8px; }
+  .card li { margin-bottom: 4px; }
+
+  code {
+    font-family: var(--font-mono);
+    background: var(--code-bg);
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.85em;
+    color: var(--accent);
+    border: 1px solid var(--border);
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 16px;
+    overflow-x: auto;
+    margin: 12px 0;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: var(--text-primary);
+    line-height: 1.5;
+  }
+  pre code { background: none; padding: 0; border: none; color: inherit; }
+
+  .search-box {
+    width: 100%;
+    padding: 12px 16px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-size: 0.95rem;
+    margin-bottom: 20px;
+    font-family: var(--font-sans);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .search-box:focus { border-color: var(--accent); }
+  .search-box::placeholder { color: var(--text-muted); }
+
+  .cmd-item {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 16px 20px;
+    margin-bottom: 12px;
+    transition: border-color 0.2s;
+  }
+  .cmd-item:hover { border-color: var(--accent-dim); }
+  .cmd-item .cmd { font-family: var(--font-mono); color: var(--accent); font-weight: 600; font-size: 0.95rem; }
+  .cmd-item .desc { color: var(--text-secondary); font-size: 0.85rem; margin-top: 4px; }
+  .cmd-item .example { color: var(--text-muted); font-size: 0.8rem; margin-top: 4px; font-family: var(--font-mono); }
+
+  .quiz-question {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .quiz-question .q-text { font-weight: 600; margin-bottom: 12px; color: var(--text-primary); }
+  .quiz-question .q-text .q-num { color: var(--accent); margin-right: 8px; }
+  .quiz-option {
+    display: block;
+    padding: 10px 14px;
+    margin-bottom: 6px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    color: var(--text-secondary);
+    transition: all 0.2s;
+    font-size: 0.9rem;
+  }
+  .quiz-option:hover { border-color: var(--accent-dim); background: rgba(79,195,247,0.05); }
+  .quiz-option.selected { border-color: var(--accent); background: rgba(79,195,247,0.1); color: var(--accent); }
+  .quiz-option.correct { border-color: var(--success); background: rgba(102,187,106,0.1); color: var(--success); }
+  .quiz-option.wrong { border-color: var(--error); background: rgba(239,83,80,0.1); color: var(--error); }
+  .quiz-option .indicator { float: right; font-weight: bold; }
+  .quiz-result { text-align: center; padding: 24px; font-size: 1.3rem; font-weight: 700; }
+  .quiz-result .score { color: var(--accent); font-size: 2rem; }
+  .quiz-result .detail { color: var(--text-secondary); font-size: 1rem; margin-top: 8px; }
+
+  .flashcard {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 40px 32px;
+    margin: 20px auto;
+    max-width: 600px;
+    min-height: 200px;
+    cursor: pointer;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    transition: all 0.3s;
+    user-select: none;
+    position: relative;
+  }
+  .flashcard:hover { border-color: var(--accent-dim); transform: translateY(-2px); }
+  .flashcard .front { font-size: 1.15rem; color: var(--text-primary); font-weight: 500; line-height: 1.6; }
+  .flashcard .back { font-size: 1rem; color: var(--text-secondary); line-height: 1.6; }
+  .flashcard .hint { position: absolute; bottom: 12px; color: var(--text-muted); font-size: 0.75rem; }
+  .fc-controls { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 20px 0; }
+  .fc-controls .counter { color: var(--text-muted); font-size: 0.9rem; min-width: 80px; text-align: center; }
+
+  .btn {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border: 1px solid var(--border-light);
+    padding: 10px 20px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: all 0.2s;
+    font-family: var(--font-sans);
+  }
+  .btn:hover { background: var(--accent); color: #000; border-color: var(--accent); }
+  .btn-primary { background: var(--accent); color: #000; border: 1px solid var(--accent); }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-sm { padding: 6px 14px; font-size: 0.8rem; }
+
+  .builder-field { margin-bottom: 16px; }
+  .builder-field label { display: block; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 4px; font-weight: 500; }
+  .builder-field input, .builder-field textarea, .builder-field select {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-size: 0.9rem;
+    font-family: var(--font-sans);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .builder-field textarea { font-family: var(--font-mono); font-size: 0.85rem; min-height: 80px; resize: vertical; }
+  .builder-field input:focus, .builder-field textarea:focus, .builder-field select:focus { border-color: var(--accent); }
+  .builder-field select option { background: var(--bg-primary); color: var(--text-primary); }
+  .builder-output {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 20px;
+    margin-top: 16px;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    white-space: pre-wrap;
+    color: var(--text-primary);
+    line-height: 1.6;
+    max-height: 500px;
+    overflow-y: auto;
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    margin-left: 6px;
+  }
+  .badge-blue { background: rgba(79,195,247,0.15); color: var(--accent); }
+  .badge-green { background: rgba(102,187,106,0.15); color: var(--success); }
+  .badge-orange { background: rgba(255,167,38,0.15); color: var(--warning); }
+  .badge-red { background: rgba(239,83,80,0.15); color: var(--error); }
+
+  .tag {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    background: var(--accent-dim);
+    color: var(--accent);
+    margin: 2px 4px 2px 0;
+    border: 1px solid rgba(79,195,247,0.2);
+  }
+
+  .filter-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .filter-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 6px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    transition: all 0.2s;
+    font-family: var(--font-sans);
+  }
+  .filter-btn:hover { border-color: var(--accent-dim); color: var(--text-secondary); }
+  .filter-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.9rem; }
+  th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); color: var(--text-secondary); }
+  th { color: var(--accent); font-weight: 600; background: var(--bg-card); }
+  tr:hover td { background: rgba(79,195,247,0.03); }
+
+  .keycap {
+    display: inline-block;
+    padding: 2px 8px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-light);
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--accent);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  }
+
+  @media (max-width: 768px) {
+    .container { padding: 16px; }
+    .header { padding: 16px 20px; }
+    .header h1 { font-size: 1.2rem; }
+    .tab-btn { padding: 12px 16px; font-size: 0.8rem; }
+    .flashcard { padding: 24px 16px; min-height: 150px; }
+  }
+
+  .mt-20 { margin-top: 20px; }
+  .mb-20 { margin-bottom: 20px; }
+  .text-center { text-align: center; }
+  .flex-center { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .highlight { color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <h1>第4课：Subagents（子代理）</h1>
+  <div class="subtitle">掌握 Claude Code 子代理系统 — 专用上下文、工作隔离、团队协作</div>
+</header>
+
+<nav class="tab-nav">
+  <button class="tab-btn active" data-tab="browse">命令浏览器</button>
+  <button class="tab-btn" data-tab="quiz">测验</button>
+  <button class="tab-btn" data-tab="flashcards">闪卡</button>
+  <button class="tab-btn" data-tab="builder">构建器</button>
+</nav>
+
+<!-- ====== TAB 1: 命令浏览器 ====== -->
+<div class="container tab-content active" id="tab-browse">
+  <div class="card">
+    <h2>Subagents 核心概念</h2>
+    <p>Subagents（子代理）是 Claude Code 中独立的 AI 助手，每个子代理拥有<strong>独立的上下文窗口</strong>。它们通过 YAML frontmatter + Markdown 提示词进行配置，可以自动或手动被调用执行特定任务。</p>
+    <div class="mt-20 flex-center" style="justify-content:flex-start;flex-wrap:wrap;">
+      <span class="tag">独立上下文</span>
+      <span class="tag">YAML 配置</span>
+      <span class="tag">自动委托</span>
+      <span class="tag">@name 调用</span>
+      <span class="tag">后台运行</span>
+      <span class="tag">工作隔离</span>
+    </div>
+  </div>
+
+  <input type="text" class="search-box" id="cmd-search" placeholder="搜索命令、概念或关键词..." autocomplete="off">
+
+  <div class="filter-btns" id="cmd-filters">
+    <button class="filter-btn active" data-filter="all">全部</button>
+    <button class="filter-btn" data-filter="invocation">调用方式</button>
+    <button class="filter-btn" data-filter="builtin">内置代理</button>
+    <button class="filter-btn" data-filter="config">配置</button>
+    <button class="filter-btn" data-filter="hotkey">快捷键</button>
+    <button class="filter-btn" data-filter="advanced">高级特性</button>
+  </div>
+
+  <div id="cmd-list">
+    <!-- Invocation -->
+    <div class="cmd-item" data-tags="invocation all">
+      <div class="cmd"><span class="badge badge-blue">调用</span> @name（子代理名称）</div>
+      <div class="desc">在对话中使用 <code>@代理名称</code> 显式调用指定子代理。Claude Code 会自动将对话上下文传递给该子代理。</div>
+      <div class="example">示例：@code-reviewer 请审查这个PR的改动</div>
+    </div>
+    <div class="cmd-item" data-tags="invocation all">
+      <div class="cmd"><span class="badge badge-blue">调用</span> --agent 标志</div>
+      <div class="desc">使用 <code>claude --agent &lt;name&gt;</code> 启动时指定整个会话使用某个子代理。</div>
+      <div class="example">示例：claude --agent planner</div>
+    </div>
+    <div class="cmd-item" data-tags="invocation all">
+      <div class="cmd"><span class="badge badge-blue">调用</span> --agents 标志（JSON）</div>
+      <div class="desc">通过 <code>claude --agents '{"path": "./my-agents"}'</code> 在 CLI 中指定子代理目录路径或 JSON 配置，用于临时加载自定义代理集。</div>
+      <div class="example">示例：claude --agents '{"path": "./team-agents"}'</div>
+    </div>
+    <div class="cmd-item" data-tags="invocation all">
+      <div class="cmd"><span class="badge badge-blue">调用</span> /agents 命令</div>
+      <div class="desc">在 Claude Code 中运行 <code>/agents</code> 列出所有可用子代理，显示每个代理的名称、描述和来源位置。</div>
+    </div>
+    <div class="cmd-item" data-tags="invocation advanced all">
+      <div class="cmd"><span class="badge badge-orange">高级</span> 自动委托（Automatic Delegation）</div>
+      <div class="desc">当主代理判断当前任务更适合某个子代理处理时，会自动将任务委托给该子代理，无需用户手动指定。</div>
+      <div class="example">场景：对话中出现文件操作请求 &rarr; 自动委托给 Bash 子代理</div>
+    </div>
+
+    <!-- Built-in -->
+    <div class="cmd-item" data-tags="builtin all">
+      <div class="cmd"><span class="badge badge-green">内置</span> general-purpose（通用代理）</div>
+      <div class="desc">默认子代理，与主 Claude Code 行为一致。用于通用对话和任务处理。</div>
+    </div>
+    <div class="cmd-item" data-tags="builtin all">
+      <div class="cmd"><span class="badge badge-green">内置</span> Plan（计划代理）</div>
+      <div class="desc">专注于制定详细的实施计划。在编码前使用 <code>@Plan</code> 让代理分析需求并生成步骤方案。</div>
+      <div class="example">示例：@Plan 分析这个需求并给出实施计划</div>
+    </div>
+    <div class="cmd-item" data-tags="builtin all">
+      <div class="cmd"><span class="badge badge-green">内置</span> Explore（探索代理）</div>
+      <div class="desc">用于探索和分析代码库。可以快速了解项目结构、查找文件、理解代码关系。</div>
+      <div class="example">示例：@Explore 这个项目的架构是什么样的？</div>
+    </div>
+    <div class="cmd-item" data-tags="builtin all">
+      <div class="cmd"><span class="badge badge-green">内置</span> Bash（Shell 代理）</div>
+      <div class="desc">专门用于执行 Bash 命令。当需要运行 Shell 命令时自动委托给此代理。</div>
+    </div>
+    <div class="cmd-item" data-tags="builtin all">
+      <div class="cmd"><span class="badge badge-green">内置</span> statusline-setup</div>
+      <div class="desc">用于配置 Claude Code 的状态栏显示。自定义终端提示符状态信息。</div>
+    </div>
+    <div class="cmd-item" data-tags="builtin all">
+      <div class="cmd"><span class="badge badge-green">内置</span> Claude Code Guide</div>
+      <div class="desc">Claude Code 使用向导代理。回答关于 Claude Code 功能、命令和使用方法的问题。</div>
+      <div class="example">示例：@guide 如何创建子代理？</div>
+    </div>
+
+    <!-- Config -->
+    <div class="cmd-item" data-tags="config all">
+      <div class="cmd"><span class="badge badge-blue">配置</span> 子代理文件位置（优先级）</div>
+      <div class="desc">子代理按以下优先级加载（高 &rarr; 低）：<br>1. CLI 指定代理（<code>--agents</code> 标志）<br>2. 项目代理：<code>.claude/agents/</code><br>3. 用户代理：<code>~/.claude/agents/</code><br>4. 插件提供的代理<br>同名时高优先级覆盖低优先级。</div>
+    </div>
+    <div class="cmd-item" data-tags="config all">
+      <div class="cmd"><span class="badge badge-blue">配置</span> YAML Frontmatter 字段</div>
+      <div class="desc">子代理文件是 <code>.md</code> 文件，以 YAML frontmatter 开头，后跟 Markdown 系统提示词。</div>
+      <div class="example"><pre>---
+name: code-reviewer
+description: 审查代码变更并给出反馈
+tools:
+  - Read
+  - Bash
+  - Edit
+model: claude-sonnet-4-20250514
+permissionMode: accept
+maxTurns: 30
+---</pre></div>
+    </div>
+    <div class="cmd-item" data-tags="config all">
+      <div class="cmd"><span class="badge badge-blue">配置</span> 完整 Frontmatter 字段列表</div>
+      <div class="desc">
+        <table>
+          <tr><th>字段</th><th>说明</th></tr>
+          <tr><td><code>name</code></td><td>子代理名称，用于 @name 调用</td></tr>
+          <tr><td><code>description</code></td><td>描述子代理用途（帮助自动委托决策）</td></tr>
+          <tr><td><code>tools</code></td><td>允许使用的工具列表</td></tr>
+          <tr><td><code>disallowedTools</code></td><td>禁止使用的工具列表</td></tr>
+          <tr><td><code>model</code></td><td>指定模型（如 claude-sonnet-4-20250514）</td></tr>
+          <tr><td><code>permissionMode</code></td><td>权限模式：accept / byTool / byCategory / default</td></tr>
+          <tr><td><code>maxTurns</code></td><td>最大交互轮数</td></tr>
+          <tr><td><code>skills</code></td><td>关联的技能列表</td></tr>
+          <tr><td><code>mcpServers</code></td><td>MCP 服务器配置</td></tr>
+          <tr><td><code>memory</code></td><td>内存范围：user / project / local / false</td></tr>
+          <tr><td><code>background</code></td><td>是否后台运行（true/false）</td></tr>
+          <tr><td><code>effort</code></td><td>努力程度设置</td></tr>
+          <tr><td><code>isolation</code></td><td>隔离模式：worktree / none</td></tr>
+          <tr><td><code>initialPrompt</code></td><td>初始提示词</td></tr>
+          <tr><td><code>hooks</code></td><td>自定义钩子</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- Hotkeys -->
+    <div class="cmd-item" data-tags="hotkey all">
+      <div class="cmd"><span class="badge badge-orange">快捷键</span> <span class="keycap">Ctrl</span>+<span class="keycap">B</span> — 后台子代理</div>
+      <div class="desc">在对话中按 <strong>Ctrl+B</strong> 可以将当前子代理切换到后台运行。后台子代理继续执行任务，同时你可以与主代理或其他子代理继续交互。</div>
+    </div>
+    <div class="cmd-item" data-tags="hotkey all">
+      <div class="cmd"><span class="badge badge-orange">快捷键</span> <span class="keycap">Ctrl</span>+<span class="keycap">F</span> — 杀死后台代理</div>
+      <div class="desc">按 <strong>Ctrl+F</strong> 可以强制终止所有正在运行的后台子代理。</div>
+    </div>
+
+    <!-- Advanced -->
+    <div class="cmd-item" data-tags="advanced all">
+      <div class="cmd"><span class="badge badge-orange">高级</span> Worktree 隔离（isolation: worktree）</div>
+      <div class="desc">设置 <code>isolation: worktree</code> 后，子代理在独立的 Git worktree 中运行，所有文件操作隔离在 worktree 内，不影响主工作区。适用于高风险操作或并行实验。</div>
+      <div class="example"><pre>---
+name: experimenter
+isolation: worktree
+tools:
+  - Bash
+  - Edit
+  - Write
+---</pre></div>
+    </div>
+    <div class="cmd-item" data-tags="advanced all">
+      <div class="cmd"><span class="badge badge-orange">高级</span> 可恢复代理（Resumable Agents）</div>
+      <div class="desc">子代理可以配置为可恢复状态。即使对话中断或关闭，子代理的状态会被保存，下次可以从中断点继续执行。</div>
+    </div>
+    <div class="cmd-item" data-tags="advanced all">
+      <div class="cmd"><span class="badge badge-orange">高级</span> 链式子代理（Chaining Subagents）</div>
+      <div class="desc">将一个子代理的输出作为另一个子代理的输入，形成处理流水线。例如：Plan &rarr; Implement &rarr; Review 链。</div>
+      <div class="example"><div>工作流示例：</div><pre>@Plan 设计用户认证模块
+&rarr; @implementer 按照上述计划实现
+&rarr; @code-reviewer 审查实现代码</pre></div>
+    </div>
+    <div class="cmd-item" data-tags="advanced all">
+      <div class="cmd"><span class="badge badge-orange">高级</span> 持久化内存（Persistent Memory）</div>
+      <div class="desc">
+        子代理可以配置内存范围，在会话间保持记忆：<br>
+        <code>memory: user</code> — 跨项目持久记忆<br>
+        <code>memory: project</code> — 项目内持久记忆<br>
+        <code>memory: local</code> — 本地文件持久记忆<br>
+        <code>memory: false</code> — 无记忆
+      </div>
+    </div>
+    <div class="cmd-item" data-tags="advanced all">
+      <div class="cmd"><span class="badge badge-orange">高级</span> Agent Teams（代理团队 — 实验性）</div>
+      <div class="desc">实验性功能，允许多个子代理作为团队协作完成复杂任务。团队成员可以相互通信、分配子任务并共享结果。与独立子代理不同，Agent Teams 有内置协调机制。</div>
+    </div>
+    <div class="cmd-item" data-tags="advanced all">
+      <div class="cmd"><span class="badge badge-orange">高级</span> Forked 子代理（context: fork）</div>
+      <div class="desc">设置为 <code>context: fork</code> 的子代理从当前对话中 fork 出独立上下文，而非共享同一上下文。适用于需要完全隔离的任务分支。</div>
+      <div class="example"><pre>---
+name: investigator
+context: fork
+tools:
+  - Read
+  - Bash
+---</pre></div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== TAB 2: 测验 ====== -->
+<div class="container tab-content" id="tab-quiz">
+  <div class="card">
+    <h2>知识测验</h2>
+    <p>测试你对 Subagents 的理解。共 12 题，选择正确答案。</p>
+  </div>
+  <div id="quiz-container">
+    <div class="quiz-question" data-q="0">
+      <div class="q-text"><span class="q-num">1.</span> 以下哪个不是 Claude Code 内置的子代理？</div>
+      <div class="quiz-option" data-index="0">Plan</div>
+      <div class="quiz-option" data-index="1">Explore</div>
+      <div class="quiz-option" data-index="2">Debugger</div>
+      <div class="quiz-option" data-index="3">Bash</div>
+    </div>
+    <div class="quiz-question" data-q="1">
+      <div class="q-text"><span class="q-num">2.</span> 子代理文件的优先级顺序是（从高到低）？</div>
+      <div class="quiz-option" data-index="0">用户代理 → 项目代理 → CLI 指定 → 插件</div>
+      <div class="quiz-option" data-index="1">CLI 指定 → 项目代理 → 用户代理 → 插件</div>
+      <div class="quiz-option" data-index="2">插件 → 项目代理 → 用户代理 → CLI 指定</div>
+      <div class="quiz-option" data-index="3">项目代理 → CLI 指定 → 用户代理 → 插件</div>
+    </div>
+    <div class="quiz-question" data-q="2">
+      <div class="q-text"><span class="q-num">3.</span> 如何显式调用一个名为 <code>reviewer</code> 的子代理？</div>
+      <div class="quiz-option" data-index="0">/reviewer 请审查代码</div>
+      <div class="quiz-option" data-index="1">@reviewer 请审查代码</div>
+      <div class="quiz-option" data-index="2">--reviewer 请审查代码</div>
+      <div class="quiz-option" data-index="3">#reviewer 请审查代码</div>
+    </div>
+    <div class="quiz-question" data-q="3">
+      <div class="q-text"><span class="q-num">4.</span> 子代理的 <code>isolation: worktree</code> 配置的作用是什么？</div>
+      <div class="quiz-option" data-index="0">限制子代理只能读取文件</div>
+      <div class="quiz-option" data-index="1">在独立的 Git worktree 中隔离运行所有文件操作</div>
+      <div class="quiz-option" data-index="2">禁止子代理访问网络</div>
+      <div class="quiz-option" data-index="3">限制子代理只能使用 Bash 工具</div>
+    </div>
+    <div class="quiz-question" data-q="4">
+      <div class="q-text"><span class="q-num">5.</span> 按 <code>Ctrl+B</code> 在子代理中有什么作用？</div>
+      <div class="quiz-option" data-index="0">杀死当前子代理</div>
+      <div class="quiz-option" data-index="1">将子代理切换到后台运行</div>
+      <div class="quiz-option" data-index="2">创建一个新的子代理</div>
+      <div class="quiz-option" data-index="3">返回主代理</div>
+    </div>
+    <div class="quiz-question" data-q="5">
+      <div class="q-text"><span class="q-num">6.</span> 以下哪个 frontmatter 字段用于控制子代理的权限模式？</div>
+      <div class="quiz-option" data-index="0">tools</div>
+      <div class="quiz-option" data-index="1">permissionMode</div>
+      <div class="quiz-option" data-index="2">maxTurns</div>
+      <div class="quiz-option" data-index="3">effort</div>
+    </div>
+    <div class="quiz-question" data-q="6">
+      <div class="q-text"><span class="q-num">7.</span> 子代理配置 <code>memory: project</code> 的含义是什么？</div>
+      <div class="quiz-option" data-index="0">子代理在项目范围内保持跨会话记忆</div>
+      <div class="quiz-option" data-index="1">子代理不会记住任何历史信息</div>
+      <div class="quiz-option" data-index="2">记忆存储在本地文件中</div>
+      <div class="quiz-option" data-index="3">记忆对所有项目共享</div>
+    </div>
+    <div class="quiz-question" data-q="7">
+      <div class="q-text"><span class="q-num">8.</span> 以下哪个快捷键用于强制终止正在运行的后台子代理？</div>
+      <div class="quiz-option" data-index="0">Ctrl+B</div>
+      <div class="quiz-option" data-index="1">Ctrl+C</div>
+      <div class="quiz-option" data-index="2">Ctrl+F</div>
+      <div class="quiz-option" data-index="3">Ctrl+D</div>
+    </div>
+    <div class="quiz-question" data-q="8">
+      <div class="q-text"><span class="q-num">9.</span> Agent Teams（代理团队）与普通子代理的主要区别是什么？</div>
+      <div class="quiz-option" data-index="0">Agent Teams 运行速度更快</div>
+      <div class="quiz-option" data-index="1">Agent Teams 使用更多 token</div>
+      <div class="quiz-option" data-index="2">Agent Teams 有内置协调机制，成员可相互通信协作</div>
+      <div class="quiz-option" data-index="3">Agent Teams 只能用于测试环境</div>
+    </div>
+    <div class="quiz-question" data-q="9">
+      <div class="q-text"><span class="q-num">10.</span> 子代理配置 <code>context: fork</code> 的作用是什么？</div>
+      <div class="quiz-option" data-index="0">将子代理的上下文 fork 到独立空间，与主对话隔离</div>
+      <div class="quiz-option" data-index="1">复制当前对话到新会话</div>
+      <div class="quiz-option" data-index="2">合并两个子代理的上下文</div>
+      <div class="quiz-option" data-index="3">在子代理间共享上下文</div>
+    </div>
+    <div class="quiz-question" data-q="10">
+      <div class="q-text"><span class="q-num">11.</span> 哪个命令可以列出所有可用的子代理？</div>
+      <div class="quiz-option" data-index="0">/list agents</div>
+      <div class="quiz-option" data-index="1">/agents</div>
+      <div class="quiz-option" data-index="2">/show agents</div>
+      <div class="quiz-option" data-index="3">/subagents</div>
+    </div>
+    <div class="quiz-question" data-q="11">
+      <div class="q-text"><span class="q-num">12.</span> 以下哪个不是有效的子代理 frontmatter 字段？</div>
+      <div class="quiz-option" data-index="0">disallowedTools</div>
+      <div class="quiz-option" data-index="1">mcpServers</div>
+      <div class="quiz-option" data-index="2">timeout</div>
+      <div class="quiz-option" data-index="3">initialPrompt</div>
+    </div>
+  </div>
+  <div class="text-center mt-20">
+    <button class="btn btn-primary" id="quiz-submit">提交答案</button>
+    <button class="btn" id="quiz-reset" style="display:none;">重新测验</button>
+  </div>
+  <div id="quiz-result" class="card quiz-result" style="display:none;"></div>
+</div>
+
+<!-- ====== TAB 3: 闪卡 ====== -->
+<div class="container tab-content" id="tab-flashcards">
+  <div class="card">
+    <h2>记忆闪卡</h2>
+    <p>点击卡片翻转查看答案。使用筛选按钮按类别浏览。</p>
+  </div>
+  <div class="filter-btns" id="fc-filters">
+    <button class="filter-btn active" data-filter="all">全部</button>
+    <button class="filter-btn" data-filter="builtin">内置代理</button>
+    <button class="filter-btn" data-filter="field">字段</button>
+    <button class="filter-btn" data-filter="usage">用法</button>
+    <button class="filter-btn" data-filter="advanced">高级</button>
+  </div>
+  <div class="text-center">
+    <div class="flashcard" id="flashcard">
+      <div class="front" id="fc-front"></div>
+      <div class="back" id="fc-back" style="display:none;"></div>
+      <div class="hint">点击翻转</div>
+    </div>
+    <div class="fc-controls">
+      <button class="btn btn-sm" id="fc-prev">上一张</button>
+      <span class="counter" id="fc-counter">1 / 21</span>
+      <button class="btn btn-sm" id="fc-next">下一张</button>
+    </div>
+    <button class="btn btn-sm" id="fc-shuffle" style="margin-top:8px;">随机排序</button>
+  </div>
+</div>
+
+<!-- ====== TAB 4: 构建器 ====== -->
+<div class="container tab-content" id="tab-builder">
+  <div class="card">
+    <h2>子代理构建器</h2>
+    <p>填写以下字段生成一个自定义子代理的 <code>.md</code> 文件。所有字段均为可选。</p>
+  </div>
+  <div class="card">
+    <div class="builder-field">
+      <label>名称（name）</label>
+      <input type="text" id="b-name" placeholder="code-reviewer" value="code-reviewer">
+    </div>
+    <div class="builder-field">
+      <label>描述（description）</label>
+      <textarea id="b-desc" placeholder="该子代理的用途描述...">专业的代码审查专家，分析代码质量、安全性和最佳实践</textarea>
+    </div>
+    <div class="builder-field">
+      <label>工具（tools，每行一个）</label>
+      <textarea id="b-tools" placeholder="Read&#10;Bash&#10;Edit&#10;Write&#10;Grep&#10;Glob">Read
+Bash
+Edit
+Write
+Grep
+Glob</textarea>
+    </div>
+    <div class="builder-field">
+      <label>禁止工具（disallowedTools，每行一个）</label>
+      <textarea id="b-disallowed" placeholder=""></textarea>
+    </div>
+    <div class="builder-field">
+      <label>模型（model）</label>
+      <select id="b-model">
+        <option value="claude-sonnet-4-20250514" selected>claude-sonnet-4-20250514</option>
+        <option value="claude-4-20250514">claude-4-20250514</option>
+        <option value="claude-haiku-4-20250514">claude-haiku-4-20250514</option>
+      </select>
+    </div>
+    <div class="builder-field">
+      <label>权限模式（permissionMode）</label>
+      <select id="b-perm">
+        <option value="accept" selected>accept — 自动接受</option>
+        <option value="byTool">byTool — 按工具确认</option>
+        <option value="byCategory">byCategory — 按类别确认</option>
+        <option value="default">default — 默认</option>
+      </select>
+    </div>
+    <div class="builder-field">
+      <label>最大轮数（maxTurns）</label>
+      <input type="number" id="b-turns" placeholder="30" value="30">
+    </div>
+    <div class="builder-field">
+      <label>隔离模式（isolation）</label>
+      <select id="b-isolation">
+        <option value="">无</option>
+        <option value="worktree">worktree — Git Worktree 隔离</option>
+      </select>
+    </div>
+    <div class="builder-field">
+      <label>内存范围（memory）</label>
+      <select id="b-memory">
+        <option value="">无</option>
+        <option value="local">local — 本地文件记忆</option>
+        <option value="project">project — 项目级记忆</option>
+        <option value="user">user — 跨项目记忆</option>
+      </select>
+    </div>
+    <div class="builder-field">
+      <label>后台运行（background）</label>
+      <select id="b-bg">
+        <option value="false">否</option>
+        <option value="true">是</option>
+      </select>
+    </div>
+    <div class="builder-field">
+      <label>上下文模式（context）</label>
+      <select id="b-context">
+        <option value="">默认（共享上下文）</option>
+        <option value="fork">fork — Fork 独立上下文</option>
+      </select>
+    </div>
+    <div class="builder-field">
+      <label>系统提示词（Markdown）</label>
+      <textarea id="b-prompt" style="min-height:150px;">你是一个代码审查专家，具有以下能力：
+
+1. **代码质量分析** — 检查代码结构、可读性、可维护性
+2. **安全审查** — 识别常见安全漏洞（注入、XSS、权限问题等）
+3. **性能评估** — 发现潜在性能瓶颈
+4. **最佳实践** — 对照语言/框架最佳实践给出建议
+
+审查时请：
+- 先给出总体评价
+- 列出发现的问题（按严重程度排序）
+- 对每个问题提供修复建议
+- 总结正面亮点</textarea>
+    </div>
+    <div class="text-center mt-20">
+      <button class="btn btn-primary" id="builder-generate">生成子代理文件</button>
+    </div>
+    <div class="builder-output" id="builder-output"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  // ====== Tabs ======
+  const tabBtns = document.querySelectorAll('.tab-btn');
+  const tabContents = {
+    browse: document.getElementById('tab-browse'),
+    quiz: document.getElementById('tab-quiz'),
+    flashcards: document.getElementById('tab-flashcards'),
+    builder: document.getElementById('tab-builder')
+  };
+  tabBtns.forEach(btn => {
+    btn.addEventListener('click', function() {
+      tabBtns.forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      Object.values(tabContents).forEach(tc => tc.classList.remove('active'));
+      const target = tabContents[this.dataset.tab];
+      if (target) target.classList.add('active');
+    });
+  });
+
+  // ====== Search & Filter ======
+  const cmdSearch = document.getElementById('cmd-search');
+  const cmdItems = document.querySelectorAll('#cmd-list .cmd-item');
+  const filterBtns = document.querySelectorAll('#cmd-filters .filter-btn');
+  let cmdFilter = 'all';
+
+  function filterCommands() {
+    const q = cmdSearch ? cmdSearch.value.toLowerCase().trim() : '';
+    cmdItems.forEach(item => {
+      const tags = (item.dataset.tags || '').split(' ');
+      const text = item.textContent.toLowerCase();
+      const matchesFilter = cmdFilter === 'all' || tags.includes(cmdFilter);
+      const matchesSearch = !q || text.includes(q);
+      item.style.display = matchesFilter && matchesSearch ? 'block' : 'none';
+    });
+  }
+  if (cmdSearch) cmdSearch.addEventListener('input', filterCommands);
+  filterBtns.forEach(btn => {
+    btn.addEventListener('click', function() {
+      filterBtns.forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      cmdFilter = this.dataset.filter;
+      filterCommands();
+    });
+  });
+
+  // ====== Quiz ======
+  const quizQuestions = document.querySelectorAll('#quiz-container .quiz-question');
+  const quizSubmit = document.getElementById('quiz-submit');
+  const quizReset = document.getElementById('quiz-reset');
+  const quizResultDiv = document.getElementById('quiz-result');
+  let quizAnswered = false;
+  const quizAnswers = [2, 1, 1, 1, 1, 1, 0, 2, 2, 0, 1, 2];
+
+  function clearSelection(q) {
+    q.querySelectorAll('.quiz-option').forEach(opt => {
+      opt.classList.remove('selected', 'correct', 'wrong');
+      const ind = opt.querySelector('.indicator');
+      if (ind) ind.remove();
+    });
+  }
+
+  quizQuestions.forEach(q => {
+    q.querySelectorAll('.quiz-option').forEach(opt => {
+      opt.addEventListener('click', function() {
+        if (quizAnswered) return;
+        const parent = this.closest('.quiz-question');
+        clearSelection(parent);
+        this.classList.add('selected');
+      });
+    });
+  });
+
+  quizSubmit.addEventListener('click', function() {
+    let correct = 0;
+    quizQuestions.forEach((q, idx) => {
+      const selected = q.querySelector('.quiz-option.selected');
+      const options = q.querySelectorAll('.quiz-option');
+      const correctIdx = quizAnswers[idx];
+      options.forEach((opt, oi) => {
+        const ind = document.createElement('span');
+        ind.className = 'indicator';
+        if (oi === correctIdx) {
+          opt.classList.add('correct');
+          ind.textContent = '✓';
+        } else if (opt.classList.contains('selected') && oi !== correctIdx) {
+          opt.classList.add('wrong');
+          ind.textContent = '✗';
+        } else { ind.textContent = ''; }
+        const existing = opt.querySelector('.indicator');
+        if (existing) existing.remove();
+        if (ind.textContent) opt.appendChild(ind);
+      });
+      if (selected && parseInt(selected.dataset.index) === correctIdx) correct++;
+    });
+    quizAnswered = true;
+    quizSubmit.style.display = 'none';
+    quizReset.style.display = 'inline-block';
+    quizResultDiv.style.display = 'block';
+    const pct = correct / quizQuestions.length;
+    let msg = '';
+    if (correct === quizQuestions.length) msg = '满分！你对 Subagents 掌握得很好！';
+    else if (pct >= 0.7) msg = '做得不错！可以再复习一下薄弱环节。';
+    else if (pct >= 0.5) msg = '需要继续努力，建议重新学习第4课。';
+    else msg = '建议重新学习 Subagents 相关内容。';
+    quizResultDiv.innerHTML = `<div class="score">${correct} / ${quizQuestions.length}</div><div class="detail">${msg}</div>`;
+  });
+
+  quizReset.addEventListener('click', function() {
+    quizAnswered = false;
+    quizSubmit.style.display = 'inline-block';
+    quizReset.style.display = 'none';
+    quizResultDiv.style.display = 'none';
+    quizQuestions.forEach(q => clearSelection(q));
+  });
+
+  // ====== Flashcards ======
+  const flashcardsData = [
+    { front: 'Claude Code 内置了哪些子代理？', back: 'general-purpose、Plan、Explore、Bash、statusline-setup、Claude Code Guide', cat: 'builtin' },
+    { front: 'Plan 子代理的用途是什么？', back: '专注于制定详细的实施计划，在编码前分析需求并生成步骤方案', cat: 'builtin' },
+    { front: 'Explore 子代理的用途是什么？', back: '用于探索和分析代码库结构，帮助理解项目架构和文件关系', cat: 'builtin' },
+    { front: 'Bash 子代理的用途是什么？', back: '专门执行 Bash 命令的代理，在需要运行 Shell 命令时自动委托', cat: 'builtin' },
+    { front: 'statusline-setup 子代理的作用？', back: '用于配置 Claude Code 的状态栏显示，自定义终端提示符状态信息', cat: 'builtin' },
+    { front: 'Claude Code Guide 子代理的作用？', back: 'Claude Code 使用向导，回答关于功能和命令的问题', cat: 'builtin' },
+    { front: '子代理的 name 字段的作用？', back: '定义子代理的名称，用于 @name 语法显式调用该代理', cat: 'field' },
+    { front: 'description 字段的作用？', back: '描述子代理的用途，帮助 Claude 在自动委托时判断何时使用该代理', cat: 'field' },
+    { front: 'tools 和 disallowedTools 字段的作用？', back: 'tools 列出允许使用的工具；disallowedTools 列出禁止使用的工具', cat: 'field' },
+    { front: 'permissionMode 有哪些可选值？', back: 'accept（自动接受）、byTool（按工具确认）、byCategory（按类别确认）、default（默认）', cat: 'field' },
+    { front: '子代理文件的加载优先级？', back: 'CLI 指定(--agents) > 项目代理(.claude/agents/) > 用户代理(~/.claude/agents/) > 插件代理', cat: 'usage' },
+    { front: '如何显式调用子代理？', back: '在对话中使用 @代理名称 语法，例如：@code-reviewer 请审查这段代码', cat: 'usage' },
+    { front: '如何在整个会话中使用特定子代理？', back: '使用 claude --agent &lt;name&gt; 启动会话，所有交互都由该子代理处理', cat: 'usage' },
+    { front: 'Ctrl+B 在子代理中的作用？', back: '将当前子代理切换到后台运行，可同时与其他代理交互', cat: 'usage' },
+    { front: 'Ctrl+F 的作用？', back: '强制终止所有正在运行的后台子代理', cat: 'usage' },
+    { front: 'isolation: worktree 的作用？', back: '子代理在独立的 Git worktree 中运行，文件操作与主工作区完全隔离', cat: 'advanced' },
+    { front: 'memory 字段有哪些可选值？', back: 'user（跨项目持久记忆）、project（项目内持久记忆）、local（本地文件记忆）、false（无记忆）', cat: 'advanced' },
+    { front: '可恢复代理是什么？', back: '子代理状态会被保存，即使对话中断，下次可从中断点继续执行', cat: 'advanced' },
+    { front: 'Agent Teams 与普通子代理的区别？', back: 'Agent Teams 有内置协调机制，成员可相互通信、分配子任务并共享结果（实验性）', cat: 'advanced' },
+    { front: 'context: fork 的作用？', back: '从当前对话中 fork 出独立上下文，子代理拥有完全隔离的上下文空间', cat: 'advanced' },
+    { front: '链式子代理是什么？', back: '将一个子代理的输出传递给另一个子代理形成流水线。例如：Plan &rarr; Implement &rarr; Review', cat: 'advanced' },
+  ];
+
+  let fcFilter = 'all';
+  let fcIndex = 0;
+  let fcShowingFront = true;
+  let fcFiltered = [...flashcardsData];
+
+  const fcFront = document.getElementById('fc-front');
+  const fcBack = document.getElementById('fc-back');
+  const fcCard = document.getElementById('flashcard');
+  const fcCounter = document.getElementById('fc-counter');
+  const fcPrev = document.getElementById('fc-prev');
+  const fcNext = document.getElementById('fc-next');
+  const fcShuffle = document.getElementById('fc-shuffle');
+  const fcFilterBtns = document.querySelectorAll('#fc-filters .filter-btn');
+
+  function updateFlashcard() {
+    if (fcFiltered.length === 0) {
+      fcFront.textContent = '该分类暂无闪卡';
+      fcBack.textContent = '';
+      fcBack.style.display = 'none';
+      fcFront.style.display = 'block';
+      fcCounter.textContent = '0 / 0';
+      return;
+    }
+    if (fcIndex >= fcFiltered.length) fcIndex = 0;
+    if (fcIndex < 0) fcIndex = fcFiltered.length - 1;
+    const card = fcFiltered[fcIndex];
+    fcFront.textContent = card.front;
+    fcBack.innerHTML = card.back;
+    fcFront.style.display = 'block';
+    fcBack.style.display = 'none';
+    fcShowingFront = true;
+    fcCounter.textContent = `${fcIndex + 1} / ${fcFiltered.length}`;
+  }
+
+  fcCard.addEventListener('click', function() {
+    if (fcFiltered.length === 0) return;
+    if (fcShowingFront) { fcFront.style.display = 'none'; fcBack.style.display = 'block'; }
+    else { fcFront.style.display = 'block'; fcBack.style.display = 'none'; }
+    fcShowingFront = !fcShowingFront;
+  });
+
+  fcPrev.addEventListener('click', function() {
+    fcIndex = (fcIndex - 1 + fcFiltered.length) % fcFiltered.length;
+    updateFlashcard();
+  });
+  fcNext.addEventListener('click', function() {
+    fcIndex = (fcIndex + 1) % fcFiltered.length;
+    updateFlashcard();
+  });
+  fcShuffle.addEventListener('click', function() {
+    for (let i = fcFiltered.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [fcFiltered[i], fcFiltered[j]] = [fcFiltered[j], fcFiltered[i]];
+    }
+    fcIndex = 0;
+    updateFlashcard();
+  });
+
+  fcFilterBtns.forEach(btn => {
+    btn.addEventListener('click', function() {
+      fcFilterBtns.forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      fcFilter = this.dataset.filter;
+      fcFiltered = fcFilter === 'all' ? [...flashcardsData] : flashcardsData.filter(c => c.cat === fcFilter);
+      fcIndex = 0;
+      updateFlashcard();
+    });
+  });
+
+  updateFlashcard();
+
+  // ====== Builder ======
+  const bName = document.getElementById('b-name');
+  const bDesc = document.getElementById('b-desc');
+  const bTools = document.getElementById('b-tools');
+  const bDisallowed = document.getElementById('b-disallowed');
+  const bModel = document.getElementById('b-model');
+  const bPerm = document.getElementById('b-perm');
+  const bTurns = document.getElementById('b-turns');
+  const bIsolation = document.getElementById('b-isolation');
+  const bMemory = document.getElementById('b-memory');
+  const bBg = document.getElementById('b-bg');
+  const bContext = document.getElementById('b-context');
+  const bPrompt = document.getElementById('b-prompt');
+  const bGenerate = document.getElementById('builder-generate');
+  const bOutput = document.getElementById('builder-output');
+
+  function generateAgent() {
+    const name = (bName.value || '').trim() || 'custom-agent';
+    const desc = (bDesc.value || '').trim();
+    const toolsRaw = (bTools.value || '').trim();
+    const disallowedRaw = (bDisallowed.value || '').trim();
+    const model = bModel.value;
+    const perm = bPerm.value;
+    const turns = (bTurns.value || '').trim();
+    const isolation = bIsolation.value;
+    const memory = bMemory.value;
+    const bg = bBg.value;
+    const context = bContext.value;
+    const prompt = (bPrompt.value || '').trim() || '你是一个自定义子代理。';
+
+    let lines = '---\n';
+    lines += `name: ${name}\n`;
+    if (desc) lines += `description: ${desc}\n`;
+    if (toolsRaw) {
+      lines += 'tools:\n';
+      toolsRaw.split('\n').filter(t => t.trim()).forEach(t => { lines += `  - ${t.trim()}\n`; });
+    }
+    if (disallowedRaw) {
+      lines += 'disallowedTools:\n';
+      disallowedRaw.split('\n').filter(t => t.trim()).forEach(t => { lines += `  - ${t.trim()}\n`; });
+    }
+    if (model) lines += `model: ${model}\n`;
+    if (perm !== 'default') lines += `permissionMode: ${perm}\n`;
+    if (turns) lines += `maxTurns: ${turns}\n`;
+    if (isolation) lines += `isolation: ${isolation}\n`;
+    if (memory) lines += `memory: ${memory}\n`;
+    if (bg === 'true') lines += 'background: true\n';
+    if (context) lines += `context: ${context}\n`;
+    lines += '---\n\n';
+    lines += prompt;
+    bOutput.textContent = lines;
+  }
+
+  bGenerate.addEventListener('click', generateAgent);
+  const builderFields = [bName, bDesc, bTools, bDisallowed, bModel, bPerm, bTurns, bIsolation, bMemory, bBg, bContext, bPrompt];
+  let builderDebounce;
+  builderFields.forEach(field => {
+    if (!field) return;
+    field.addEventListener('input', () => { clearTimeout(builderDebounce); builderDebounce = setTimeout(generateAgent, 500); });
+    field.addEventListener('change', () => { clearTimeout(builderDebounce); builderDebounce = setTimeout(generateAgent, 200); });
+  });
+
+  // Initial build
+  generateAgent();
+})();
+</script>
+</body>
+</html>

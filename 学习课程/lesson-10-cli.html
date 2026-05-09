@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 10 课：CLI 命令行 交互式学习</title>
+<style>
+  :root { --bg: #0f1117; --surface: #1a1d27; --surface2: #242837; --border: #2d3248; --text: #e4e6ef; --text2: #9298b0; --accent: #7c5cfc; --accent2: #9d7aff; --green: #4ade80; --red: #f87171; --orange: #fb923c; --blue: #60a5fa; --radius: 12px; --shadow: 0 4px 24px rgba(0,0,0,.4); }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.6; }
+  .header { background: linear-gradient(135deg, #1a1d27 0%, #242837 100%); border-bottom: 1px solid var(--border); padding: 24px 32px; text-align: center; }
+  .header h1 { font-size: 28px; background: linear-gradient(135deg, var(--accent2), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .header p { color: var(--text2); margin-top: 4px; font-size: 15px; }
+  .header .badge { display: inline-block; background: var(--accent); color: #fff; padding: 2px 12px; border-radius: 20px; font-size: 12px; margin-top: 8px; }
+  .tabs { display: flex; gap: 0; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+  .tab-btn { flex: 1; padding: 14px 8px; border: none; background: transparent; color: var(--text2); font-size: 14px; cursor: pointer; border-bottom: 2px solid transparent; transition: all .2s; font-weight: 500; }
+  .tab-btn:hover { color: var(--text); background: var(--surface2); }
+  .tab-btn.active { color: var(--accent2); border-bottom-color: var(--accent2); background: rgba(124,92,252,.08); }
+  .container { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .search-box { width: 100%; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-size: 15px; outline: none; transition: border .2s; margin-bottom: 20px; }
+  .search-box:focus { border-color: var(--accent); }
+  .search-box::placeholder { color: var(--text2); }
+  .cat-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .cat-btn { padding: 6px 16px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); color: var(--text2); cursor: pointer; font-size: 13px; transition: all .2s; }
+  .cat-btn:hover { border-color: var(--accent); color: var(--text); }
+  .cat-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .cmd-grid { display: grid; gap: 12px; }
+  .cmd-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; transition: all .2s; cursor: pointer; }
+  .cmd-card:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: var(--shadow); }
+  .cmd-card .cmd-name { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 16px; font-weight: 600; color: var(--accent2); margin-bottom: 4px; }
+  .cmd-card .cmd-desc { color: var(--text2); font-size: 14px; }
+  .cmd-card .cmd-tags span { font-size: 11px; padding: 2px 10px; border-radius: 10px; background: var(--surface2); color: var(--text2); }
+  .cmd-card .cmd-tags .cat-flag { background: rgba(124,92,252,.15); color: var(--accent2); }
+  .cmd-card .cmd-tags .cat-env { background: rgba(74,222,128,.15); color: var(--green); }
+  .cmd-card .cmd-tags .cat-session { background: rgba(251,191,36,.15); color: var(--orange); }
+  .cmd-card .cmd-tags .cat-integration { background: rgba(96,165,250,.15); color: var(--blue); }
+  .cmd-card .cmd-detail { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; line-height: 1.7; }
+  .cmd-card .cmd-detail.show { display: block; }
+  .cmd-card .cmd-detail code { background: var(--surface2); padding: 1px 6px; border-radius: 4px; font-size: 13px; font-family: 'SF Mono', 'Fira Code', monospace; color: var(--orange); }
+  .cmd-card .cmd-detail .example { background: var(--surface2); border-radius: 8px; padding: 12px; margin: 8px 0; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 13px; color: var(--green); white-space: pre-wrap; border-left: 3px solid var(--accent); }
+  .quiz-progress { display: flex; gap: 8px; justify-content: center; margin-bottom: 24px; }
+  .quiz-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--surface2); transition: all .3s; border: 2px solid var(--border); }
+  .quiz-dot.active { background: var(--accent); border-color: var(--accent2); box-shadow: 0 0 12px rgba(124,92,252,.4); }
+  .quiz-dot.correct { background: var(--green); border-color: var(--green); }
+  .quiz-dot.wrong { background: var(--red); border-color: var(--red); }
+  .quiz-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 32px; max-width: 600px; margin: 0 auto; }
+  .quiz-q { font-size: 18px; font-weight: 600; margin-bottom: 24px; text-align: center; }
+  .quiz-options { display: flex; flex-direction: column; gap: 10px; }
+  .quiz-opt { padding: 14px 18px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; color: var(--text); cursor: pointer; text-align: left; font-size: 15px; transition: all .2s; }
+  .quiz-opt:hover { border-color: var(--accent); background: rgba(124,92,252,.1); }
+  .quiz-opt.selected { border-color: var(--accent); background: rgba(124,92,252,.15); }
+  .quiz-opt.correct { border-color: var(--green); background: rgba(74,222,128,.1); }
+  .quiz-opt.wrong { border-color: var(--red); background: rgba(248,113,113,.1); }
+  .quiz-opt.disabled { pointer-events: none; opacity: .7; }
+  .quiz-feedback { margin-top: 16px; padding: 12px 16px; border-radius: 10px; font-size: 14px; display: none; }
+  .quiz-feedback.show { display: block; }
+  .quiz-feedback.correct { background: rgba(74,222,128,.1); border: 1px solid rgba(74,222,128,.3); color: var(--green); }
+  .quiz-feedback.wrong { background: rgba(248,113,113,.1); border: 1px solid rgba(248,113,113,.3); color: var(--red); }
+  .quiz-score { text-align: center; font-size: 48px; font-weight: 700; margin: 20px 0; background: linear-gradient(135deg, var(--accent2), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .quiz-next-btn { display: block; margin: 20px auto 0; padding: 12px 32px; background: var(--accent); color: #fff; border: none; border-radius: 10px; font-size: 16px; cursor: pointer; transition: all .2s; }
+  .quiz-next-btn:hover { background: var(--accent2); transform: translateY(-1px); }
+  .quiz-restart-btn { display: block; margin: 12px auto 0; padding: 10px 24px; background: transparent; color: var(--text2); border: 1px solid var(--border); border-radius: 10px; font-size: 14px; cursor: pointer; transition: all .2s; }
+  .quiz-restart-btn:hover { border-color: var(--accent); color: var(--text); }
+  .fc-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 40px 32px; max-width: 500px; margin: 0 auto; text-align: center; min-height: 200px; display: flex; flex-direction: column; justify-content: center; cursor: pointer; transition: all .3s; user-select: none; }
+  .fc-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow); }
+  .fc-card .fc-label { font-size: 13px; color: var(--text2); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 2px; }
+  .fc-card .fc-question { font-size: 22px; font-weight: 600; }
+  .fc-card .fc-answer { font-size: 18px; color: var(--accent2); display: none; }
+  .fc-card .fc-answer.show { display: block; }
+  .fc-card .fc-hint { font-size: 13px; color: var(--text2); margin-top: 20px; }
+  .fc-controls { display: flex; gap: 12px; justify-content: center; margin-top: 20px; }
+  .fc-btn { padding: 10px 28px; border-radius: 10px; border: none; font-size: 15px; cursor: pointer; transition: all .2s; font-weight: 500; }
+  .fc-btn.prev { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+  .fc-btn.prev:hover { border-color: var(--accent); color: var(--text); }
+  .fc-btn.next { background: var(--accent); color: #fff; }
+  .fc-btn.next:hover { background: var(--accent2); transform: translateY(-1px); }
+  .fc-progress { text-align: center; color: var(--text2); font-size: 14px; margin-top: 16px; }
+  .builder-area { display: flex; flex-direction: column; gap: 16px; }
+  .builder-input { width: 100%; padding: 16px; background: #1a1d27; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-size: 16px; font-family: 'SF Mono', 'Fira Code', monospace; outline: none; transition: border .2s; min-height: 60px; }
+  .builder-input:focus { border-color: var(--accent); }
+  .builder-preview { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; min-height: 120px; }
+  .builder-preview .bp-label { font-size: 12px; color: var(--text2); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .builder-preview .bp-content { font-size: 15px; line-height: 1.7; }
+  .builder-preview .bp-content .highlight { color: var(--accent2); font-weight: 600; }
+  .builder-preview .bp-content .code { font-family: monospace; background: var(--surface2); padding: 1px 6px; border-radius: 4px; font-size: 14px; color: var(--orange); }
+  .builder-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .builder-preset-btn { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text2); cursor: pointer; font-size: 13px; transition: all .2s; }
+  .builder-preset-btn:hover { border-color: var(--accent); color: var(--text); }
+  .progress-overall { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 20px; display: flex; align-items: center; gap: 16px; }
+  .progress-bar-wrap { flex: 1; background: var(--surface2); border-radius: 10px; height: 8px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 10px; transition: width .5s ease; width: 0%; }
+  .progress-text { font-size: 14px; color: var(--text2); white-space: nowrap; }
+  @media (max-width: 640px) { .header { padding: 16px; } .header h1 { font-size: 22px; } .tab-btn { font-size: 12px; padding: 12px 4px; } .container { padding: 16px 12px; } .quiz-card { padding: 20px; } .quiz-q { font-size: 16px; } .fc-card { padding: 24px 16px; } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  .fade-in { animation: fadeIn .3s ease; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>💻 第 10 课：CLI 命令行工具</h1>
+  <p>掌握 Claude Code 的所有 CLI 参数 · 环境变量 · CI/CD 集成</p>
+  <div class="badge">Claude Code 2.1.131 · 2026 年 5 月</div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="browse">📋 命令浏览器</button>
+  <button class="tab-btn" data-tab="quiz">✍️ 测验</button>
+  <button class="tab-btn" data-tab="flashcards">🃏 闪卡</button>
+  <button class="tab-btn" data-tab="builder">🔧 CLI 构建器</button>
+</div>
+
+<div class="container">
+
+  <div class="tab-content active" id="tab-browse">
+    <div class="progress-overall">
+      <span style="font-size:14px;color:var(--text2);">学习进度</span>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progressBar" style="width:0%"></div></div>
+      <span class="progress-text" id="progressText">0 / 0</span>
+    </div>
+    <input type="text" class="search-box" id="cmdSearch" placeholder="搜索 CLI 参数..." autocomplete="off">
+    <div class="cat-filters">
+      <button class="cat-btn active" data-cat="all">全部</button>
+      <button class="cat-btn" data-cat="flag">🚩 核心参数</button>
+      <button class="cat-btn" data-cat="env">🔤 环境变量</button>
+      <button class="cat-btn" data-cat="session">💾 会话管理</button>
+      <button class="cat-btn" data-cat="integration">🔗 集成</button>
+    </div>
+    <div class="cmd-grid" id="cmdGrid"></div>
+  </div>
+
+  <div class="tab-content" id="tab-quiz"><div id="quizArea"></div></div>
+  <div class="tab-content" id="tab-flashcards"><div id="fcArea"></div></div>
+
+  <div class="tab-content" id="tab-builder">
+    <p style="color:var(--text2);margin-bottom:16px;">选择预设模板，组合 CLI 命令。</p>
+    <div class="builder-presets">
+      <button class="builder-preset-btn" data-preset="cicd">CI/CD 集成</button>
+      <button class="builder-preset-btn" data-preset="review">代码审查</button>
+      <button class="builder-preset-btn" data-preset="quick">快速问答</button>
+      <button class="builder-preset-btn" data-preset="custom">自定义</button>
+    </div>
+    <div class="builder-area">
+      <textarea class="builder-input" id="builderInput" rows="6" spellcheck="false"></textarea>
+      <div class="builder-preview">
+        <div class="bp-label">📦 命令预览</div>
+        <div class="bp-content" id="builderPreview">选择一个预设...</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const COMMANDS = [
+  // 核心参数
+  { name: "--model", desc: "指定使用的 AI 模型", cat: "flag", detail: "可用值：<code>claude-sonnet-4-6</code>（默认）、<code>claude-opus-4-7</code>、<code>claude-haiku-4-5</code>。直接指定模型，无需进入交互界面。", example: "claude --model claude-opus-4-7 \"分析这个算法\"\nclaude --model claude-haiku-4-5 \"格式化这段代码\"" },
+  { name: "--permission-mode", desc: "设置权限模式", cat: "flag", detail: "三个值：<code>by-tool</code>（按工具授权，默认）、<code>accepted</code>（记住授权）、<code>none</code>（无限制）。影响 Claude 调用工具时的确认策略。", example: "claude --permission-mode=none --auto \"运行测试\"\nclaude --permission-mode=accepted" },
+  { name: "--print", desc: "纯文本输出模式", cat: "flag", detail: "以纯文本格式输出结果，不带交互界面。适合管道操作、输出重定向、与其他命令行工具组合。<code>--print &lt;提示词&gt;</code> 格式。", example: "claude --print \"解释这个函数\" >> explanation.md\nclaude --print \"列出所有 API 端点\" | grep v2" },
+  { name: "--auto", desc: "启用自动模式", cat: "flag", detail: "自动执行任务，减少确认步骤。适合无人值守场景。可以和 <code>--permission-mode=none</code> 组合实现完全自动化。", example: "claude --auto --permission-mode=none \"部署到 staging\"" },
+  { name: "-r / --rules", desc: "注入 CLI 规则", cat: "flag", detail: "在启动时注入一次性规则。可多次使用。<code>-r \"规则\"</code> 格式。规则只在当前会话有效，不持久保存。适合临时限制。", example: "claude -r \"不要修改 package.json\" -r \"用 pnpm 而非 npm\" \"安装依赖\"" },
+  { name: "--always-allow", desc: "设置始终授权工具", cat: "flag", detail: "指定始终自动授权而不提示的工具模式。可多次使用。值匹配工具名和参数模式。", example: "claude --always-allow Read --always-allow \"Bash(git *)\" \"检查提交历史\"" },
+  { name: "--effort", desc: "设置推理努力级别", cat: "flag", detail: "启动时直接指定 effort 级别：<code>low</code>、<code>medium</code>、<code>high</code>、<code>xhigh</code>、<code>max</code>。避免进入交互界面选择。", example: "claude --effort max \"解决这个复杂问题\"\nclaude --effort low \"快速格式化代码\"" },
+  { name: "--provider", desc: "指定 API 提供商", cat: "flag", detail: "用于指定非默认的 API 提供商或自托管端点。配置 API 密钥和基 URL。", example: "claude --provider sdk \"https://my-api.com\" \"处理请求\"" },
+  { name: "--verbose", desc: "启用详细日志输出", cat: "flag", detail: "输出更详细的日志信息，包括：工具调用详情、API 请求、配置加载过程。适合调试和问题排查。", example: "claude --verbose \"调试这个问题\"" },
+  { name: "--version", desc: "查看版本号", cat: "flag", detail: "显示当前 Claude Code 版本号和构建信息。", example: "claude --version\n# Claude Code 2.1.131 (build abc123)" },
+  // 环境变量
+  { name: "ANTHROPIC_API_KEY", desc: "设置 API 密钥", cat: "env", detail: "必需的认证变量。设置你的 Anthropic API 密钥。也可以通过 <code>ANTHROPIC_API_KEY=&lt;key&gt;</code> 临时设置。推荐使用环境变量而非硬编码。", example: "export ANTHROPIC_API_KEY=sk-ant-xxx\nclaude \"处理我的请求\"" },
+  { name: "ANTHROPIC_BASE_URL", desc: "自定义 API 端点", cat: "env", detail: "设置自定义 API 基 URL，用于代理、自托管或兼容 API。", example: "export ANTHROPIC_BASE_URL=https://my-proxy.example.com\nclaude \"请求通过代理\"" },
+  { name: "CLAUDE_CODE_*", desc: "Claude Code 专用环境变量", cat: "env", detail: "一系列专用环境变量：<code>CLAUDE_CODE_NEW_INIT=1</code>（交互式 /init）、<code>CLAUDE_CODE_HEADLESS=1</code>（无头模式）、<code>CLAUDE_CODE_AGENTS_CONFIG</code>（代理配置文件路径）等。", example: "export CLAUDE_CODE_NEW_INIT=1\nclaude /init" },
+  { name: "CLAUDE_CODE_AGENTS_CONFIG", desc: "代理配置文件路径", cat: "env", detail: "指定 Agents 配置文件的路径，用于在 <code>--agents</code> 模式下加载预配置的代理设置。JSON 或 YAML 格式。", example: "export CLAUDE_CODE_AGENTS_CONFIG=./agents-config.json\nclaude" },
+  { name: "HOME / USERPROFILE", desc: "Claude Code 数据根目录", cat: "env", detail: "Claude Code 使用 <code>$HOME/.claude/</code> 存储全局配置。在 CI 环境中可能需要显式设置。影响全局 CLAUDE.md 和 settings.json 的位置。", example: "export HOME=/tmp/claude-home\nclaude" },
+  { name: "PATH", desc: "影响可执行文件查找", cat: "env", detail: "Claude Code 通过 PATH 查找工具和命令。在 CI 中确保 <code>node</code>、<code>git</code>、<code>npm</code> 等命令在 PATH 中。Bash 工具的可用性依赖 PATH。", example: "export PATH=/usr/local/bin:$PATH\nclaude" },
+  // 会话管理
+  { name: "--resume", desc: "恢复之前的会话", cat: "session", detail: "不带参数恢复最近会话。带参数恢复指定会话：<code>claude --resume &lt;会话名/ID&gt;</code>。会话可以通过 <code>/rename</code> 命名方便查找。", example: "claude --resume           # 恢复最近会话\nclaude --resume auth-refactor" },
+  { name: "--resume-latest", desc: "自动恢复最新会话", cat: "session", detail: "与 --resume 类似但更自动。适合 CI/CD 和脚本中自动连接上次会话。如果不存在则创建新会话。", example: "claude --resume-latest" },
+  { name: "--agents", desc: "多代理并行配置", cat: "session", detail: "JSON 参数或配置文件路径，定义多个子代理的配置。每个代理可以指定：model、permissionMode、tools、maxTurns 等。是自动化工作流的核心。", example: 'claude --agents \'{"explore":{"model":"haiku"},"plan":{"permissionMode":"none"}}\'' },
+  { name: "--agent-config", desc: "从文件加载代理配置", cat: "session", detail: "从外部 JSON/YAML 文件加载多个代理的配置。比内联 --agents 更适合复杂配置管理。", example: "claude --agent-config ./agents.json\n# agents.json 包含所有代理定义" },
+  // 集成
+  { name: "CI/CD 集成", desc: "在流水线中使用 Claude Code", cat: "integration", detail: "Claude Code 可以集成到 CI/CD 流水线中。关键组合：<code>--auto --print</code> 实现无交互输出。设置 ANTHROPIC_API_KEY 为 CI secret。适合：代码审查、自动修复、变更日志生成。", example: "# GitHub Actions\n- name: Code Review\n  run: |\n    claude --auto --print --permission-mode=none \\\n      -r \"仅审查变更的文件\" \\\n      \"审查当前 PR 的变更\"" },
+  { name: "管道组合", desc: "与其他 CLI 工具组合使用", cat: "integration", detail: "利用 <code>--print</code> 模式将 Claude Code 与其他命令组合。支持：<code>|</code> 管道、<code>></code> 重定向、<code>$(...)</code> 命令替换。", example: "# 分析日志文件\ncat error.log | claude --print \"总结这些错误\"\n# 生成提交信息\ngit diff | claude --print \"生成提交信息\"" },
+  { name: "Git 集成", desc: "与 Git 工作流深度集成", cat: "integration", detail: "Claude Code 原生支持 Git：<code>claude --git-diff</code> 分析变更、自动创建提交、生成提交信息。结合 hooks 实现 pre-commit 检查。", example: 'claude --print --permission-mode=none \\\n  "审查 git diff 中的变更"' },
+  { name: "Docker 集成", desc: "在容器中运行 Claude Code", cat: "integration", detail: "Claude Code 可以在 Docker 容器中运行。需要挂载项目目录和设置 API 密钥。注意事项：容器内的 HOME 设置、网络访问、文件权限。", example: "docker run -e ANTHROPIC_API_KEY \\\n  -v $(pwd):/workspace \\\n  claude-code:latest \\\n  --print \"分析代码\"" },
+  { name: "配置文件覆盖", desc: "settings.json 与 CLI 参数的关系", cat: "integration", detail: "CLI 参数优先级高于 settings.json。配置优先级：<strong>CLI 参数 > 项目 settings.json > 全局 settings.json</strong>。CLI 参数中的 --model、--effort 等会覆盖配置文件。", example: "// settings.json 中设置 model: sonnet\n// 但 CLI: claude --model opus\n// → 最终使用 opus" },
+  { name: "--help", desc: "查看所有 CLI 参数帮助", cat: "integration", detail: "显示所有可用的 CLI 参数及其说明。是快速查询的首选方式。", example: "claude --help\n# 显示所有 CLI 参数和用法" },
+];
+
+const QUIZ = [
+  { q: "查看所有 CLI 参数的参数是？", options: ["--help", "--version", "--all", "--usage"], answer: 0 },
+  { q: "哪个参数用于纯文本输出？", options: ["--text", "--print", "--plain", "--raw"], answer: 1 },
+  { q: "--auto 参数的作用是什么？", options: ["自动选择模型", "自动执行减少确认", "自动保存", "自动更新"], answer: 1 },
+  { q: "恢复最近会话的参数是？", options: ["--recent", "--resume", "--restore", "--continue"], answer: 1 },
+  { q: "注入一次性规则使用什么参数？", options: ["-r", "-R", "--rule", "--inject"], answer: 0 },
+  { q: "哪个环境变量设置 API 密钥？", options: ["CLAUDE_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "API_KEY"], answer: 1 },
+  { q: "设置始终授权工具的参数是？", options: ["--allow", "--always-allow", "--trust", "--permit"], answer: 1 },
+  { q: "哪个环境变量设置自定义 API 端点？", options: ["API_BASE_URL", "ANTHROPIC_BASE_URL", "CLAUDE_BASE_URL", "CUSTOM_ENDPOINT"], answer: 1 },
+  { q: "--effort 参数支持哪个值？", options: ["ultra", "extreme", "xhigh", "deep"], answer: 2 },
+  { q: "CLAUDE_CODE_NEW_INIT 环境变量控制什么？", options: ["快速模式", "交互式 /init", "自动更新", "日志级别"], answer: 1 },
+  { q: "三个权限模式不包括哪个？", options: ["by-tool", "accepted", "none", "manual"], answer: 3 },
+  { q: "--agents 参数接受什么格式？", options: ["XML", "JSON", "YAML", "INI"], answer: 1 },
+  { q: "配置文件优先级从高到低是？", options: ["全局 > 项目 > CLI", "CLI > 项目 > 全局", "项目 > 全局 > CLI", "CLI > 全局 > 项目"], answer: 1 },
+  { q: "查看 Claude Code 版本用什么参数？", options: ["--version", "--info", "--about", "--status"], answer: 0 },
+  { q: "在 Docker 中运行 Claude Code 需要设置什么？", options: ["网络模式", "API 密钥和挂载目录", "内存限制", "CPU 数量"], answer: 1 },
+];
+
+const FLASHCARDS = [
+  { q: "查看 CLI 帮助的参数", a: "--help" },
+  { q: "纯文本输出参数", a: "--print" },
+  { q: "自动模式参数", a: "--auto" },
+  { q: "恢复会话参数", a: "--resume" },
+  { q: "注入规则参数", a: "-r" },
+  { q: "API 密钥环境变量", a: "ANTHROPIC_API_KEY" },
+  { q: "自定义 API 端点", a: "ANTHROPIC_BASE_URL" },
+  { q: "始终授权工具参数", a: "--always-allow" },
+  { q: "--effort 参数值示例", a: "low, medium, high, xhigh, max" },
+  { q: "三种权限模式", a: "by-tool, accepted, none" },
+  { q: "--agents 配置格式", a: "JSON" },
+  { q: "配置优先级顺序", a: "CLI > 项目 settings > 全局 settings" },
+  { q: "--model 默认值", a: "claude-sonnet-4-6" },
+  { q: "交互式 /init 环境变量", a: "CLAUDE_CODE_NEW_INIT=1" },
+  { q: "查看版本号参数", a: "--version" },
+  { q: "详细日志参数", a: "--verbose" },
+  { q: "代理配置文件环境变量", a: "CLAUDE_CODE_AGENTS_CONFIG" },
+  { q: "指定 API 提供商参数", a: "--provider" },
+  { q: "--resume-latest 用途", a: "自动恢复最新会话" },
+  { q: "从文件加载代理配置", a: "--agent-config" },
+];
+
+const PRESETS = {
+  cicd: `# CI/CD 代码审查命令
+claude \\
+  --auto \\
+  --print \\
+  --permission-mode=none \\
+  --model claude-sonnet-4-6 \\
+  --effort high \\
+  -r "仅审查当前分支的变更" \\
+  -r "不要修改任何文件" \\
+  "审查 git diff 中的变更，列出问题和建议"`,
+
+  review: `# 代码审查命令
+claude \\
+  --print \\
+  --model claude-sonnet-4-6 \\
+  --effort high \\
+  --always-allow Read \\
+  "审查当前分支的代码变更，关注:
+   - 逻辑正确性
+   - 安全漏洞
+   - 性能问题
+   - 代码风格"`,
+
+  quick: `# 快速问答
+claude \\
+  --print \\
+  --model claude-haiku-4-5 \\
+  --effort low \\
+  "用一句话回答"`,
+
+  custom: `# 自定义命令
+claude \\
+  --model claude-sonnet-4-6 \\
+  --effort medium \\
+  --print \\
+  "[在这里输入你的提示词]"`
+};
+
+let studiedSet = new Set();
+let currentCat = 'all';
+let quizState = { current: 0, score: 0, answered: false, results: [] };
+let fcState = { current: 0, flipped: false };
+
+function renderCommands() {
+  const grid = document.getElementById('cmdGrid');
+  const search = document.getElementById('cmdSearch').value.toLowerCase();
+  let filtered = COMMANDS.filter(c => {
+    if (currentCat !== 'all' && c.cat !== currentCat) return false;
+    if (search && !c.name.toLowerCase().includes(search) && !c.desc.toLowerCase().includes(search)) return false;
+    return true;
+  });
+  grid.innerHTML = filtered.map(c => `
+    <div class="cmd-card fade-in" data-name="${c.name}" onclick="toggleDetail(this)">
+      <div class="cmd-name">${c.name}</div>
+      <div class="cmd-desc">${c.desc}</div>
+      <div class="cmd-tags"><span class="cat-${c.cat}">${catLabel(c.cat)}</span></div>
+      <div class="cmd-detail">${c.detail}${c.example ? `<div class="example">${c.example}</div>` : ''}<button class="quiz-restart-btn" style="margin:8px 0 0;display:inline-block;padding:4px 16px;font-size:12px;" onclick="event.stopPropagation();markStudied('${c.name}')">✅ 标记为已学</button></div>
+    </div>`).join('');
+  updateProgress();
+}
+function catLabel(cat) { const m = { flag: '🚩 核心参数', env: '🔤 环境变量', session: '💾 会话管理', integration: '🔗 集成' }; return m[cat] || cat; }
+function toggleDetail(el) { const d = el.querySelector('.cmd-detail'); const o = d.classList.contains('show'); document.querySelectorAll('.cmd-detail.show').forEach(e => e.classList.remove('show')); if (!o) { d.classList.add('show'); markStudied(el.dataset.name, true); } }
+function markStudied(name, s) { studiedSet.add(name); updateProgress(); }
+function updateProgress() { const t = COMMANDS.length, d = studiedSet.size; document.getElementById('progressBar').style.width = Math.min(100, Math.round((d/t)*100))+'%'; document.getElementById('progressText').textContent = d+' / '+t; }
+
+function renderQuiz() {
+  const area = document.getElementById('quizArea'), s = quizState;
+  if (s.current >= QUIZ.length) { const p = Math.round((s.score/QUIZ.length)*100); area.innerHTML = `<div class="quiz-card fade-in" style="text-align:center;"><div style="font-size:24px;margin-bottom:8px;">🎉</div><div class="quiz-score">${s.score} / ${QUIZ.length}</div><div style="color:var(--text2);font-size:16px;margin-bottom:8px;">正确率 ${p}%</div>${p===100?'<p style="color:var(--green);">完美！CLI 工具全部掌握！</p>':p>=70?'<p style="color:var(--accent2);">很好！再复习一下薄弱的地方吧。</p>':'<p style="color:var(--orange);">继续加油，多看看命令浏览器里的内容。</p>'}<button class="quiz-next-btn" onclick="resetQuiz()">🔄 重新测试</button></div>`; return; }
+  const q = QUIZ[s.current];
+  area.innerHTML = `<div class="quiz-progress">${QUIZ.map((_,i)=>`<div class="quiz-dot ${i===s.current?'active':s.results[i]===true?'correct':s.results[i]===false?'wrong':''}"></div>`).join('')}</div><div class="quiz-card fade-in"><div style="text-align:center;color:var(--text2);font-size:13px;margin-bottom:8px;">第 ${s.current+1} / ${QUIZ.length} 题</div><div class="quiz-q">${q.q}</div><div class="quiz-options" id="quizOptions">${q.options.map((o,i)=>`<button class="quiz-opt" data-idx="${i}" onclick="answerQuiz(${i})">${o}</button>`).join('')}</div><div class="quiz-feedback" id="quizFeedback"></div><button class="quiz-next-btn" id="quizNextBtn" style="display:none;" onclick="nextQuiz()">下一题 →</button></div>`;
+}
+function answerQuiz(idx) { const s=quizState; if(s.answered)return; s.answered=true; const q=QUIZ[s.current]; document.querySelectorAll('.quiz-opt').forEach((el,i)=>{el.classList.add('disabled');if(i===q.answer)el.classList.add('correct');if(i===idx&&idx!==q.answer)el.classList.add('wrong');if(i===idx)el.classList.add('selected');}); const fb=document.getElementById('quizFeedback'); if(idx===q.answer){s.score++;s.results[s.current]=true;fb.className='quiz-feedback show correct';fb.textContent='✅ 正确！';}else{s.results[s.current]=false;fb.className='quiz-feedback show wrong';fb.textContent='❌ 正确答案是：'+q.options[q.answer];} document.getElementById('quizNextBtn').style.display='block';updateProgress();}
+function nextQuiz() { quizState.current++;quizState.answered=false;renderQuiz(); }
+function resetQuiz() { quizState={current:0,score:0,answered:false,results:[]};renderQuiz(); }
+
+function renderFlashcards() { const s=fcState;const fc=FLASHCARDS[s.current];document.getElementById('fcArea').innerHTML=`<div class="fc-card" onclick="flipCard()"><div class="fc-label">${s.flipped?'答案':'问题'}</div><div class="fc-question">${s.flipped?'':fc.q}</div><div class="fc-answer ${s.flipped?'show':''}">${s.flipped?fc.a:''}</div><div class="fc-hint">${s.flipped?'点击回到问题':'点击翻转卡片'}</div></div><div class="fc-controls"><button class="fc-btn prev" onclick="prevCard()">← 上一张</button><button class="fc-btn next" onclick="nextCard()">下一张 →</button></div><div class="fc-progress">${s.current+1} / ${FLASHCARDS.length}</div>`; }
+function flipCard() { fcState.flipped=!fcState.flipped;renderFlashcards(); }
+function nextCard() { if(fcState.current<FLASHCARDS.length-1)fcState.current++;else fcState.current=0;fcState.flipped=false;renderFlashcards(); }
+function prevCard() { if(fcState.current>0)fcState.current--;else fcState.current=FLASHCARDS.length-1;fcState.flipped=false;renderFlashcards(); }
+
+function renderBuilder(preset) {
+  const input=document.getElementById('builderInput'),preview=document.getElementById('builderPreview');
+  input.value=PRESETS[preset]||preset;const text=input.value;let html='';
+  const m=text.match(/--model\s+(\S+)/);const e=text.match(/--effort\s+(\S+)/);const a=text.includes('--auto');const p=text.includes('--print');const r=text.match(/-r\s+"([^"]+)"/g);
+  if(m)html+=`<div>模型：<span class="highlight">${m[1]}</span></div>`;if(e)html+=`<div>Effort：${e[1]}</div>`;if(p)html+=`<div>📄 纯文本输出</div>`;if(a)html+=`<div>🤖 自动模式</div>`;if(r)html+=`<div>📜 ${r.length} 条规则</div>`;
+  if(!m)html='<span style="color:var(--text2);">输入 claude 命令即可预览</span>';
+  preview.innerHTML=html||'<span style="color:var(--text2);">输入 claude 命令即可预览</span>';
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn=>{btn.addEventListener('click',()=>{document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));btn.classList.add('active');document.getElementById('tab-'+btn.dataset.tab).classList.add('active');if(btn.dataset.tab==='quiz')renderQuiz();if(btn.dataset.tab==='flashcards')renderFlashcards();if(btn.dataset.tab==='builder')renderBuilder('cicd');});});
+document.getElementById('cmdSearch').addEventListener('input',renderCommands);
+document.querySelectorAll('.cat-btn').forEach(btn=>{btn.addEventListener('click',()=>{document.querySelectorAll('.cat-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');currentCat=btn.dataset.cat;renderCommands();});});
+document.getElementById('builderInput').addEventListener('input',()=>renderBuilder(document.getElementById('builderInput').value));
+document.querySelectorAll('.builder-preset-btn').forEach(btn=>{btn.addEventListener('click',()=>renderBuilder(btn.dataset.preset));});
+renderCommands();
+</script>
+</body>
+</html>

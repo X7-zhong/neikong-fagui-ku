@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 8 课：Checkpoints 交互式学习</title>
+<style>
+  :root { --bg: #0f1117; --surface: #1a1d27; --surface2: #242837; --border: #2d3248; --text: #e4e6ef; --text2: #9298b0; --accent: #7c5cfc; --accent2: #9d7aff; --green: #4ade80; --red: #f87171; --orange: #fb923c; --blue: #60a5fa; --radius: 12px; --shadow: 0 4px 24px rgba(0,0,0,.4); }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.6; }
+  .header { background: linear-gradient(135deg, #1a1d27 0%, #242837 100%); border-bottom: 1px solid var(--border); padding: 24px 32px; text-align: center; }
+  .header h1 { font-size: 28px; background: linear-gradient(135deg, var(--accent2), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .header p { color: var(--text2); margin-top: 4px; font-size: 15px; }
+  .header .badge { display: inline-block; background: var(--accent); color: #fff; padding: 2px 12px; border-radius: 20px; font-size: 12px; margin-top: 8px; }
+  .tabs { display: flex; gap: 0; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+  .tab-btn { flex: 1; padding: 14px 8px; border: none; background: transparent; color: var(--text2); font-size: 14px; cursor: pointer; border-bottom: 2px solid transparent; transition: all .2s; font-weight: 500; }
+  .tab-btn:hover { color: var(--text); background: var(--surface2); }
+  .tab-btn.active { color: var(--accent2); border-bottom-color: var(--accent2); background: rgba(124,92,252,.08); }
+  .container { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .search-box { width: 100%; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-size: 15px; outline: none; transition: border .2s; margin-bottom: 20px; }
+  .search-box:focus { border-color: var(--accent); }
+  .search-box::placeholder { color: var(--text2); }
+  .cat-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .cat-btn { padding: 6px 16px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); color: var(--text2); cursor: pointer; font-size: 13px; transition: all .2s; }
+  .cat-btn:hover { border-color: var(--accent); color: var(--text); }
+  .cat-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .cmd-grid { display: grid; gap: 12px; }
+  .cmd-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; transition: all .2s; cursor: pointer; }
+  .cmd-card:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: var(--shadow); }
+  .cmd-card .cmd-name { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 16px; font-weight: 600; color: var(--accent2); margin-bottom: 4px; }
+  .cmd-card .cmd-desc { color: var(--text2); font-size: 14px; }
+  .cmd-card .cmd-tags span { font-size: 11px; padding: 2px 10px; border-radius: 10px; background: var(--surface2); color: var(--text2); }
+  .cmd-card .cmd-tags .cat-basic { background: rgba(124,92,252,.15); color: var(--accent2); }
+  .cmd-card .cmd-tags .cat-advanced { background: rgba(74,222,128,.15); color: var(--green); }
+  .cmd-card .cmd-tags .cat-config { background: rgba(251,191,36,.15); color: var(--orange); }
+  .cmd-card .cmd-detail { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; line-height: 1.7; }
+  .cmd-card .cmd-detail.show { display: block; }
+  .cmd-card .cmd-detail code { background: var(--surface2); padding: 1px 6px; border-radius: 4px; font-size: 13px; font-family: 'SF Mono', 'Fira Code', monospace; color: var(--orange); }
+  .cmd-card .cmd-detail .example { background: var(--surface2); border-radius: 8px; padding: 12px; margin: 8px 0; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 13px; color: var(--green); white-space: pre-wrap; border-left: 3px solid var(--accent); }
+  .quiz-progress { display: flex; gap: 8px; justify-content: center; margin-bottom: 24px; }
+  .quiz-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--surface2); transition: all .3s; border: 2px solid var(--border); }
+  .quiz-dot.active { background: var(--accent); border-color: var(--accent2); box-shadow: 0 0 12px rgba(124,92,252,.4); }
+  .quiz-dot.correct { background: var(--green); border-color: var(--green); }
+  .quiz-dot.wrong { background: var(--red); border-color: var(--red); }
+  .quiz-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 32px; max-width: 600px; margin: 0 auto; }
+  .quiz-q { font-size: 18px; font-weight: 600; margin-bottom: 24px; text-align: center; }
+  .quiz-options { display: flex; flex-direction: column; gap: 10px; }
+  .quiz-opt { padding: 14px 18px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; color: var(--text); cursor: pointer; text-align: left; font-size: 15px; transition: all .2s; }
+  .quiz-opt:hover { border-color: var(--accent); background: rgba(124,92,252,.1); }
+  .quiz-opt.selected { border-color: var(--accent); background: rgba(124,92,252,.15); }
+  .quiz-opt.correct { border-color: var(--green); background: rgba(74,222,128,.1); }
+  .quiz-opt.wrong { border-color: var(--red); background: rgba(248,113,113,.1); }
+  .quiz-opt.disabled { pointer-events: none; opacity: .7; }
+  .quiz-feedback { margin-top: 16px; padding: 12px 16px; border-radius: 10px; font-size: 14px; display: none; }
+  .quiz-feedback.show { display: block; }
+  .quiz-feedback.correct { background: rgba(74,222,128,.1); border: 1px solid rgba(74,222,128,.3); color: var(--green); }
+  .quiz-feedback.wrong { background: rgba(248,113,113,.1); border: 1px solid rgba(248,113,113,.3); color: var(--red); }
+  .quiz-score { text-align: center; font-size: 48px; font-weight: 700; margin: 20px 0; background: linear-gradient(135deg, var(--accent2), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .quiz-next-btn { display: block; margin: 20px auto 0; padding: 12px 32px; background: var(--accent); color: #fff; border: none; border-radius: 10px; font-size: 16px; cursor: pointer; transition: all .2s; }
+  .quiz-next-btn:hover { background: var(--accent2); transform: translateY(-1px); }
+  .quiz-restart-btn { display: block; margin: 12px auto 0; padding: 10px 24px; background: transparent; color: var(--text2); border: 1px solid var(--border); border-radius: 10px; font-size: 14px; cursor: pointer; transition: all .2s; }
+  .quiz-restart-btn:hover { border-color: var(--accent); color: var(--text); }
+  .fc-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 40px 32px; max-width: 500px; margin: 0 auto; text-align: center; min-height: 200px; display: flex; flex-direction: column; justify-content: center; cursor: pointer; transition: all .3s; user-select: none; }
+  .fc-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow); }
+  .fc-card .fc-label { font-size: 13px; color: var(--text2); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 2px; }
+  .fc-card .fc-question { font-size: 22px; font-weight: 600; }
+  .fc-card .fc-answer { font-size: 18px; color: var(--accent2); display: none; }
+  .fc-card .fc-answer.show { display: block; }
+  .fc-card .fc-hint { font-size: 13px; color: var(--text2); margin-top: 20px; }
+  .fc-controls { display: flex; gap: 12px; justify-content: center; margin-top: 20px; }
+  .fc-btn { padding: 10px 28px; border-radius: 10px; border: none; font-size: 15px; cursor: pointer; transition: all .2s; font-weight: 500; }
+  .fc-btn.prev { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+  .fc-btn.prev:hover { border-color: var(--accent); color: var(--text); }
+  .fc-btn.next { background: var(--accent); color: #fff; }
+  .fc-btn.next:hover { background: var(--accent2); transform: translateY(-1px); }
+  .fc-progress { text-align: center; color: var(--text2); font-size: 14px; margin-top: 16px; }
+  @media (max-width: 640px) { .header { padding: 16px; } .header h1 { font-size: 22px; } .tab-btn { font-size: 12px; padding: 12px 4px; } .container { padding: 16px 12px; } .quiz-card { padding: 20px; } .quiz-q { font-size: 16px; } .fc-card { padding: 24px 16px; } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  .fade-in { animation: fadeIn .3s ease; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>⏪ 第 8 课：Checkpoints 检查点</h1>
+  <p>安全地回滚 · 使用 /rewind 撤销操作 · 自动检查点保护</p>
+  <div class="badge">Claude Code 2.1.131 · 2026 年 5 月</div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="browse">📋 概念浏览器</button>
+  <button class="tab-btn" data-tab="quiz">✍️ 测验</button>
+  <button class="tab-btn" data-tab="flashcards">🃏 闪卡</button>
+  <button class="tab-btn" data-tab="builder">⚙️ 配置工具</button>
+</div>
+
+<div class="container">
+
+  <div class="tab-content active" id="tab-browse">
+    <div class="progress-overall">
+      <span style="font-size:14px;color:var(--text2);">学习进度</span>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progressBar" style="width:0%"></div></div>
+      <span class="progress-text" id="progressText">0 / 0</span>
+    </div>
+    <input type="text" class="search-box" id="cmdSearch" placeholder="搜索检查点概念..." autocomplete="off">
+    <div class="cat-filters">
+      <button class="cat-btn active" data-cat="all">全部</button>
+      <button class="cat-btn" data-cat="basic">🔄 基本操作</button>
+      <button class="cat-btn" data-cat="advanced">🚀 进阶功能</button>
+      <button class="cat-btn" data-cat="config">⚙️ 配置</button>
+    </div>
+    <div class="cmd-grid" id="cmdGrid"></div>
+  </div>
+
+  <div class="tab-content" id="tab-quiz"><div id="quizArea"></div></div>
+  <div class="tab-content" id="tab-flashcards"><div id="fcArea"></div></div>
+
+  <div class="tab-content" id="tab-builder">
+    <p style="color:var(--text2);margin-bottom:16px;">配置检查点相关设置。</p>
+    <div class="builder-presets" style="display:none;">
+      <button class="builder-preset-btn" data-preset="default">默认配置</button>
+      <button class="builder-preset-btn" data-preset="strict">严格模式</button>
+    </div>
+    <div class="builder-area">
+      <textarea class="builder-input" id="builderInput" rows="8" spellcheck="false"></textarea>
+      <div class="builder-preview">
+        <div class="bp-label">📦 设置预览</div>
+        <div class="bp-content" id="builderPreview"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const COMMANDS = [
+  // 基本操作
+  { name: "Esc + Esc", desc: "快速打开检查点/回滚界面", cat: "basic", detail: "按两次 <code>Esc</code> 键（快速连续按）即可打开检查点界面。这是最常用的触发方式，适合在操作失误后立即回滚。", example: "连续按 Esc → Esc → 出现回滚选项菜单" },
+  { name: "/rewind", desc: "回滚到之前的检查点", cat: "basic", detail: "输入 <code>/rewind</code> 打开回滚界面。别名：<code>/undo</code>、<code>/checkpoint</code>。会显示最近的检查点列表，选择需要回滚到的位置。", example: "/rewind\n/undo\n/checkpoint\n# 三者功能相同" },
+  { name: "5 种回滚选项", desc: "回滚时的五种选择", cat: "basic", detail: "<strong>① 还原代码和对话：</strong>完全回滚到检查点。<strong>② 仅还原对话：</strong>只回滚对话历史，保留代码修改。<strong>③ 仅还原代码：</strong>只撤销代码变更，保留对话。<strong>④ 从这里汇总：</strong>以当前检查点为基准汇总上下文。<strong>⑤ 取消：</strong>不做任何操作。", example: "选择回滚方式：\n1. 还原代码和对话\n2. 仅还原对话\n3. 仅还原代码\n4. 从这里汇总\n5. 取消" },
+  { name: "自动检查点", desc: "Claude 自动在每个操作前创建检查点", cat: "basic", detail: "在执行任何可能修改文件的操作前，Claude 会自动创建一个检查点。这意味着你几乎总可以回滚到操作之前的状态。检查点包含代码快照和对话状态。", example: "自动检查点触发时机：\n- 编辑文件前\n- 写入新文件前\n- 运行可能修改文件的命令前\n- 批量操作前" },
+  { name: "检查点列表", desc: "查看所有可用的检查点", cat: "basic", detail: "打开回滚界面后会显示按时间排序的检查点列表。每个检查点标记了触发原因（工具调用、用户消息等）和创建时间。可以滚动查看更多历史检查点。", example: "[10:32:15] ─ 工具: Edit\n[10:31:02] ─ 工具: Write\n[10:29:44] ─ 用户消息\n[10:28:10] ─ 工具: Bash" },
+  // 进阶功能
+  { name: "选择性回滚", desc: "只看代码变更或只看对话", cat: "advanced", detail: "通过 <code>/rewind --code-only</code> 或 <code>/rewind --chat-only</code> 可以快速选择只回滚某一部分。适合：只想撤销代码但保留讨论记录，或只想清理对话但保留代码。", example: "/rewind --code-only   # 只回滚代码\n/rewind --chat-only   # 只回滚对话" },
+  { name: "/branch 分支", desc: "创建检查点分支探索替代方案", cat: "advanced", detail: "当你犹豫是否要回滚时，可以用 <code>/branch</code> 或 <code>/fork</code> 从当前检查点创建新会话。原会话保持不变，在新会话中尝试不同方案。", example: "/branch try-different-approach\n# 创建分支会话，原会话保留" },
+  { name: "检查点存储位置", desc: "检查点数据保存在哪里", cat: "advanced", detail: "检查点数据存储在项目目录的 <code>.claude/checkpoints/</code> 中。每个检查点是包含文件快照和对话状态的增量数据。支持硬盘回收机制。", example: ".claude/checkpoints/\n├── cp-abc123/\n├── cp-def456/\n└── cp-ghi789/" },
+  { name: "跨会话恢复", desc: "在会话之间共享检查点", cat: "advanced", detail: "同一项目的新会话可以访问之前会话创建的检查点。但推荐在同一个会话中使用回滚，因为跨会话恢复可能丢失部分上下文。", example: "# 新会话中\n/rewind\n# 可以看到之前会话的检查点" },
+  // 配置
+  { name: "cleanupPeriodDays", desc: "自动清理过期检查点", cat: "config", detail: "配置自动清理检查点的周期（天数）。默认保留最近 7 天的检查点。超过期限的检查点会被自动删除以释放磁盘空间。设置在 settings.json 中。", example: '// settings.json\n{\n  "cleanupPeriodDays": 14\n}' },
+  { name: "最大检查点数量", desc: "限制保留的检查点数", cat: "config", detail: "可以配置项目保留的最大检查点数量。超过数量时自动删除最旧的检查点。默认无限制（仅受 disk 空间和 cleanupPeriodDays 约束）。", example: '// settings.json\n{\n  "maxCheckpoints": 50\n}' },
+  { name: "禁用自动检查点", desc: "关闭自动创建检查点", cat: "config", detail: "在性能敏感场景下可以禁用自动检查点。不推荐关闭，因为检查点是安全网。如果关闭，仍然可以手动通过命令创建检查点。", example: '// settings.json\n{\n  "autoCheckpoint": false\n}' },
+  { name: "settings.json 位置", desc: "检查点配置文件的存放位置", cat: "config", detail: "检查点相关设置在 <code>.claude/settings.json</code>（项目级）或 <code>~/.claude/settings.json</code>（全局级）。项目级覆盖全局级。", example: "# 项目级\n.claude/settings.json\n\n# 全局级\n~/.claude/settings.json" },
+];
+
+const QUIZ = [
+  { q: "按哪两个键可以快速打开检查点界面？", options: ["Ctrl+C Ctrl+C", "Esc + Esc", "Alt+F4", "Shift+Z"], answer: 1 },
+  { q: "/rewind 的别名不包括以下哪个？", options: ["/undo", "/checkpoint", "/rollback", "以上都是别名"], answer: 2 },
+  { q: "回滚时哪个选项会同时还原代码和对话？", options: ["仅还原代码", "仅还原对话", "还原代码和对话", "从这里汇总"], answer: 2 },
+  { q: "自动检查点在什么时候创建？", options: ["仅用户要求时", "每 5 分钟", "每次可能修改文件的操作前", "会话结束时"], answer: 2 },
+  { q: "cleanupPeriodDays 默认值是？", options: ["3 天", "7 天", "14 天", "30 天"], answer: 1 },
+  { q: "哪个命令可以从检查点创建分支会话？", options: ["/rewind --branch", "/fork", "/copy", "/checkpoint"], answer: 1 },
+  { q: "检查点存储在哪个目录？", options: [".claude/checkpoints/", ".claude/memory/", ".checkpoints/", "checkpoints/"], answer: 0 },
+  { q: "--code-only 回滚的作用是？", options: ["只看代码不执行", "只回滚代码变更", "只回滚对话", "只看不操作"], answer: 1 },
+  { q: "回滚选项中的「从这里汇总」是什么意思？", options: ["生成报告", "以当前检查点汇总上下文", "删除后续检查点", "合并代码"], answer: 1 },
+  { q: "检查点配置不包含以下哪个？", options: ["cleanupPeriodDays", "maxCheckpoints", "autoCheckpoint", "checkpointInterval"], answer: 3 },
+  { q: "项目级检查点配置在哪里？", options: ["CLAUDE.md", ".claude/settings.json", "package.json", "settings.json"], answer: 1 },
+  { q: "禁用自动检查点的配置项是？", options: ["checkpoint: false", "autoCheckpoint: false", "disableCheckpoint: true", "noCheckpoint: true"], answer: 1 },
+  { q: "跨会话可以访问检查点吗？", options: ["可以", "不可以", "仅同一天", "需要手动导出"], answer: 0 },
+  { q: "默认检查点最大数量是多少？", options: ["10", "50", "无限制", "100"], answer: 2 },
+  { q: "自动检查点的最佳实践是？", options: ["关闭以提高性能", "保持开启作为安全网", "仅用于生产环境", "每 10 分钟一次"], answer: 1 },
+];
+
+const FLASHCARDS = [
+  { q: "快速打开检查点快捷键", a: "Esc + Esc" },
+  { q: "/rewind 的两个别名", a: "/undo、/checkpoint" },
+  { q: "5 种回滚选项", a: "还原代码和对话、仅还原对话、仅还原代码、从这里汇总、取消" },
+  { q: "自动检查点触发时机", a: "每次可能修改文件的操作前" },
+  { q: "cleanupPeriodDays 默认值", a: "7 天" },
+  { q: "检查点存储目录", a: ".claude/checkpoints/" },
+  { q: "只回滚代码的参数", a: "/rewind --code-only" },
+  { q: "从检查点创建分支的命令", a: "/branch 或 /fork" },
+  { q: "禁用自动检查点的配置", a: "autoCheckpoint: false" },
+  { q: "项目级配置文件位置", a: ".claude/settings.json" },
+  { q: "设置最大检查点数", a: "maxCheckpoints" },
+  { q: "检查点的两种快照内容", a: "代码快照 + 对话状态" },
+  { q: "回滚选项 4 的作用", a: "从这里汇总（压缩上下文）" },
+  { q: "跨会话检查点", a: "同一项目可访问之前会话的检查点" },
+  { q: "配置文件的两种作用域", a: "项目级 (.claude/) 和全局级 (~/.claude/)" },
+  { q: "最佳实践", a: "保持自动检查点开启" },
+  { q: "回滚的触发方式", a: "Esc+Esc 或 /rewind" },
+  { q: "增量存储", a: "检查点使用增量数据节省空间" },
+  { q: "超过 cleanupPeriodDays 会怎样", a: "自动删除过期检查点" },
+  { q: "仅回滚对话的参数", a: "/rewind --chat-only" },
+];
+
+const PRESETS = {
+  default: '// .claude/settings.json\n{\n  "cleanupPeriodDays": 7,\n  "autoCheckpoint": true\n}',
+  strict: '// .claude/settings.json\n{\n  "cleanupPeriodDays": 30,\n  "maxCheckpoints": 100,\n  "autoCheckpoint": true\n}'
+};
+
+let studiedSet = new Set();
+let currentCat = 'all';
+let quizState = { current: 0, score: 0, answered: false, results: [] };
+let fcState = { current: 0, flipped: false };
+
+function renderCommands() {
+  const grid = document.getElementById('cmdGrid');
+  const search = document.getElementById('cmdSearch').value.toLowerCase();
+  let filtered = COMMANDS.filter(c => {
+    if (currentCat !== 'all' && c.cat !== currentCat) return false;
+    if (search && !c.name.toLowerCase().includes(search) && !c.desc.toLowerCase().includes(search)) return false;
+    return true;
+  });
+  grid.innerHTML = filtered.map(c => `
+    <div class="cmd-card fade-in" data-name="${c.name}" onclick="toggleDetail(this)">
+      <div class="cmd-name">${c.name}</div>
+      <div class="cmd-desc">${c.desc}</div>
+      <div class="cmd-tags"><span class="cat-${c.cat}">${catLabel(c.cat)}</span></div>
+      <div class="cmd-detail">${c.detail}${c.example ? `<div class="example">${c.example}</div>` : ''}<button class="quiz-restart-btn" style="margin:8px 0 0;display:inline-block;padding:4px 16px;font-size:12px;" onclick="event.stopPropagation();markStudied('${c.name}')">✅ 标记为已学</button></div>
+    </div>`).join('');
+  updateProgress();
+}
+function catLabel(cat) { const m = { basic: '🔄 基本操作', advanced: '🚀 进阶功能', config: '⚙️ 配置' }; return m[cat] || cat; }
+function toggleDetail(el) { const d = el.querySelector('.cmd-detail'); const o = d.classList.contains('show'); document.querySelectorAll('.cmd-detail.show').forEach(e => e.classList.remove('show')); if (!o) { d.classList.add('show'); markStudied(el.dataset.name, true); } }
+function markStudied(name, s) { studiedSet.add(name); updateProgress(); }
+function updateProgress() { const t = COMMANDS.length, d = studiedSet.size; document.getElementById('progressBar').style.width = Math.min(100, Math.round((d/t)*100))+'%'; document.getElementById('progressText').textContent = d+' / '+t; }
+
+function renderQuiz() {
+  const area = document.getElementById('quizArea'), s = quizState;
+  if (s.current >= QUIZ.length) { const p = Math.round((s.score/QUIZ.length)*100); area.innerHTML = `<div class="quiz-card fade-in" style="text-align:center;"><div style="font-size:24px;margin-bottom:8px;">🎉</div><div class="quiz-score">${s.score} / ${QUIZ.length}</div><div style="color:var(--text2);font-size:16px;margin-bottom:8px;">正确率 ${p}%</div>${p===100?'<p style="color:var(--green);">完美！检查点系统完全掌握！</p>':p>=70?'<p style="color:var(--accent2);">很好！再复习一下薄弱的地方吧。</p>':'<p style="color:var(--orange);">继续加油，多看看概念浏览器里的内容。</p>'}<button class="quiz-next-btn" onclick="resetQuiz()">🔄 重新测试</button></div>`; return; }
+  const q = QUIZ[s.current];
+  area.innerHTML = `<div class="quiz-progress">${QUIZ.map((_,i)=>`<div class="quiz-dot ${i===s.current?'active':s.results[i]===true?'correct':s.results[i]===false?'wrong':''}"></div>`).join('')}</div><div class="quiz-card fade-in"><div style="text-align:center;color:var(--text2);font-size:13px;margin-bottom:8px;">第 ${s.current+1} / ${QUIZ.length} 题</div><div class="quiz-q">${q.q}</div><div class="quiz-options" id="quizOptions">${q.options.map((o,i)=>`<button class="quiz-opt" data-idx="${i}" onclick="answerQuiz(${i})">${o}</button>`).join('')}</div><div class="quiz-feedback" id="quizFeedback"></div><button class="quiz-next-btn" id="quizNextBtn" style="display:none;" onclick="nextQuiz()">下一题 →</button></div>`;
+}
+function answerQuiz(idx) { const s=quizState; if(s.answered)return; s.answered=true; const q=QUIZ[s.current]; document.querySelectorAll('.quiz-opt').forEach((el,i)=>{el.classList.add('disabled');if(i===q.answer)el.classList.add('correct');if(i===idx&&idx!==q.answer)el.classList.add('wrong');if(i===idx)el.classList.add('selected');}); const fb=document.getElementById('quizFeedback'); if(idx===q.answer){s.score++;s.results[s.current]=true;fb.className='quiz-feedback show correct';fb.textContent='✅ 正确！';}else{s.results[s.current]=false;fb.className='quiz-feedback show wrong';fb.textContent='❌ 正确答案是：'+q.options[q.answer];} document.getElementById('quizNextBtn').style.display='block';updateProgress();}
+function nextQuiz() { quizState.current++;quizState.answered=false;renderQuiz(); }
+function resetQuiz() { quizState={current:0,score:0,answered:false,results:[]};renderQuiz(); }
+
+function renderFlashcards() { const s=fcState;const fc=FLASHCARDS[s.current];document.getElementById('fcArea').innerHTML=`<div class="fc-card" onclick="flipCard()"><div class="fc-label">${s.flipped?'答案':'问题'}</div><div class="fc-question">${s.flipped?'':fc.q}</div><div class="fc-answer ${s.flipped?'show':''}">${s.flipped?fc.a:''}</div><div class="fc-hint">${s.flipped?'点击回到问题':'点击翻转卡片'}</div></div><div class="fc-controls"><button class="fc-btn prev" onclick="prevCard()">← 上一张</button><button class="fc-btn next" onclick="nextCard()">下一张 →</button></div><div class="fc-progress">${s.current+1} / ${FLASHCARDS.length}</div>`; }
+function flipCard() { fcState.flipped=!fcState.flipped;renderFlashcards(); }
+function nextCard() { if(fcState.current<FLASHCARDS.length-1)fcState.current++;else fcState.current=0;fcState.flipped=false;renderFlashcards(); }
+function prevCard() { if(fcState.current>0)fcState.current--;else fcState.current=FLASHCARDS.length-1;fcState.flipped=false;renderFlashcards(); }
+
+function renderBuilder(preset) {
+  const input=document.getElementById('builderInput'),preview=document.getElementById('builderPreview');
+  if (!preset) preset = 'default';
+  input.value=PRESETS[preset]||preset;const text=input.value;let html='';
+  const days=text.match(/cleanupPeriodDays.*?(\d+)/);const max=text.match(/maxCheckpoints.*?(\d+)/);const auto=text.match(/autoCheckpoint.*?(true|false)/);
+  if(days)html+=`<div>检查点保留天数：<span class="highlight">${days[1]} 天</span></div>`;if(max)html+=`<div>最大检查点数：${max[1]}</div>`;if(auto)html+=`<div>自动检查点：${auto[1]==='true'?'✅ 已开启':'❌ 已关闭'}</div>`;
+  if(!days&&!max)html='<span style="color:var(--text2);">输入 JSON 配置即可预览</span>';
+  preview.innerHTML=html||'<span style="color:var(--text2);">输入配置即可预览</span>';
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn=>{btn.addEventListener('click',()=>{document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));btn.classList.add('active');document.getElementById('tab-'+btn.dataset.tab).classList.add('active');if(btn.dataset.tab==='quiz')renderQuiz();if(btn.dataset.tab==='flashcards')renderFlashcards();if(btn.dataset.tab==='builder')renderBuilder('default');});});
+document.getElementById('cmdSearch').addEventListener('input',renderCommands);
+document.querySelectorAll('.cat-btn').forEach(btn=>{btn.addEventListener('click',()=>{document.querySelectorAll('.cat-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');currentCat=btn.dataset.cat;renderCommands();});});
+document.getElementById('builderInput').addEventListener('input',()=>renderBuilder(document.getElementById('builderInput').value));
+renderCommands();
+</script>
+</body>
+</html>

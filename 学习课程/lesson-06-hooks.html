@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 6 课：Hooks 交互式学习</title>
+<style>
+  :root {
+    --bg: #0f1117; --surface: #1a1d27; --surface2: #242837; --border: #2d3248;
+    --text: #e4e6ef; --text2: #9298b0; --accent: #7c5cfc; --accent2: #9d7aff;
+    --green: #4ade80; --red: #f87171; --orange: #fb923c; --blue: #60a5fa;
+    --radius: 12px; --shadow: 0 4px 24px rgba(0,0,0,.4);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.6; }
+  .header { background: linear-gradient(135deg, #1a1d27 0%, #242837 100%); border-bottom: 1px solid var(--border); padding: 24px 32px; text-align: center; }
+  .header h1 { font-size: 28px; background: linear-gradient(135deg, var(--accent2), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .header p { color: var(--text2); margin-top: 4px; font-size: 15px; }
+  .header .badge { display: inline-block; background: var(--accent); color: #fff; padding: 2px 12px; border-radius: 20px; font-size: 12px; margin-top: 8px; }
+  .tabs { display: flex; gap: 0; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+  .tab-btn { flex: 1; padding: 14px 8px; border: none; background: transparent; color: var(--text2); font-size: 14px; cursor: pointer; border-bottom: 2px solid transparent; transition: all .2s; font-weight: 500; }
+  .tab-btn:hover { color: var(--text); background: var(--surface2); }
+  .tab-btn.active { color: var(--accent2); border-bottom-color: var(--accent2); background: rgba(124,92,252,.08); }
+  .container { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .search-box { width: 100%; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-size: 15px; outline: none; transition: border .2s; margin-bottom: 20px; }
+  .search-box:focus { border-color: var(--accent); }
+  .search-box::placeholder { color: var(--text2); }
+  .cat-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .cat-btn { padding: 6px 16px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); color: var(--text2); cursor: pointer; font-size: 13px; transition: all .2s; }
+  .cat-btn:hover { border-color: var(--accent); color: var(--text); }
+  .cat-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .cmd-grid { display: grid; gap: 12px; }
+  .cmd-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; transition: all .2s; cursor: pointer; }
+  .cmd-card:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: var(--shadow); }
+  .cmd-card .cmd-name { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 16px; font-weight: 600; color: var(--accent2); margin-bottom: 4px; }
+  .cmd-card .cmd-desc { color: var(--text2); font-size: 14px; }
+  .cmd-card .cmd-tags { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .cmd-card .cmd-tags span { font-size: 11px; padding: 2px 10px; border-radius: 10px; background: var(--surface2); color: var(--text2); }
+  .cmd-card .cmd-tags .cat-event { background: rgba(124,92,252,.15); color: var(--accent2); }
+  .cmd-card .cmd-tags .cat-type { background: rgba(74,222,128,.15); color: var(--green); }
+  .cmd-card .cmd-tags .cat-example { background: rgba(251,191,36,.15); color: var(--orange); }
+  .cmd-card .cmd-tags .cat-scope { background: rgba(96,165,250,.15); color: var(--blue); }
+  .cmd-card .cmd-detail { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--text); font-size: 14px; line-height: 1.7; }
+  .cmd-card .cmd-detail.show { display: block; }
+  .cmd-card .cmd-detail code { background: var(--surface2); padding: 1px 6px; border-radius: 4px; font-size: 13px; font-family: 'SF Mono', 'Fira Code', monospace; color: var(--orange); }
+  .cmd-card .cmd-detail .example { background: var(--surface2); border-radius: 8px; padding: 12px; margin: 8px 0; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 13px; color: var(--green); white-space: pre-wrap; border-left: 3px solid var(--accent); }
+  .quiz-progress { display: flex; gap: 8px; justify-content: center; margin-bottom: 24px; }
+  .quiz-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--surface2); transition: all .3s; border: 2px solid var(--border); }
+  .quiz-dot.active { background: var(--accent); border-color: var(--accent2); box-shadow: 0 0 12px rgba(124,92,252,.4); }
+  .quiz-dot.correct { background: var(--green); border-color: var(--green); }
+  .quiz-dot.wrong { background: var(--red); border-color: var(--red); }
+  .quiz-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 32px; max-width: 600px; margin: 0 auto; }
+  .quiz-q { font-size: 18px; font-weight: 600; margin-bottom: 24px; text-align: center; }
+  .quiz-options { display: flex; flex-direction: column; gap: 10px; }
+  .quiz-opt { padding: 14px 18px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; color: var(--text); cursor: pointer; text-align: left; font-size: 15px; transition: all .2s; }
+  .quiz-opt:hover { border-color: var(--accent); background: rgba(124,92,252,.1); }
+  .quiz-opt.selected { border-color: var(--accent); background: rgba(124,92,252,.15); }
+  .quiz-opt.correct { border-color: var(--green); background: rgba(74,222,128,.1); }
+  .quiz-opt.wrong { border-color: var(--red); background: rgba(248,113,113,.1); }
+  .quiz-opt.disabled { pointer-events: none; opacity: .7; }
+  .quiz-feedback { margin-top: 16px; padding: 12px 16px; border-radius: 10px; font-size: 14px; display: none; }
+  .quiz-feedback.show { display: block; }
+  .quiz-feedback.correct { background: rgba(74,222,128,.1); border: 1px solid rgba(74,222,128,.3); color: var(--green); }
+  .quiz-feedback.wrong { background: rgba(248,113,113,.1); border: 1px solid rgba(248,113,113,.3); color: var(--red); }
+  .quiz-score { text-align: center; font-size: 48px; font-weight: 700; margin: 20px 0; background: linear-gradient(135deg, var(--accent2), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .quiz-next-btn { display: block; margin: 20px auto 0; padding: 12px 32px; background: var(--accent); color: #fff; border: none; border-radius: 10px; font-size: 16px; cursor: pointer; transition: all .2s; }
+  .quiz-next-btn:hover { background: var(--accent2); transform: translateY(-1px); }
+  .quiz-restart-btn { display: block; margin: 12px auto 0; padding: 10px 24px; background: transparent; color: var(--text2); border: 1px solid var(--border); border-radius: 10px; font-size: 14px; cursor: pointer; transition: all .2s; }
+  .quiz-restart-btn:hover { border-color: var(--accent); color: var(--text); }
+  .fc-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 40px 32px; max-width: 500px; margin: 0 auto; text-align: center; min-height: 200px; display: flex; flex-direction: column; justify-content: center; cursor: pointer; transition: all .3s; user-select: none; }
+  .fc-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow); }
+  .fc-card .fc-label { font-size: 13px; color: var(--text2); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 2px; }
+  .fc-card .fc-question { font-size: 22px; font-weight: 600; }
+  .fc-card .fc-answer { font-size: 18px; color: var(--accent2); display: none; }
+  .fc-card .fc-answer.show { display: block; }
+  .fc-card .fc-hint { font-size: 13px; color: var(--text2); margin-top: 20px; }
+  .fc-controls { display: flex; gap: 12px; justify-content: center; margin-top: 20px; }
+  .fc-btn { padding: 10px 28px; border-radius: 10px; border: none; font-size: 15px; cursor: pointer; transition: all .2s; font-weight: 500; }
+  .fc-btn.prev { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+  .fc-btn.prev:hover { border-color: var(--accent); color: var(--text); }
+  .fc-btn.next { background: var(--accent); color: #fff; }
+  .fc-btn.next:hover { background: var(--accent2); transform: translateY(-1px); }
+  .fc-progress { text-align: center; color: var(--text2); font-size: 14px; margin-top: 16px; }
+  .builder-area { display: flex; flex-direction: column; gap: 16px; }
+  .builder-input { width: 100%; padding: 16px; background: #1a1d27; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-size: 16px; font-family: 'SF Mono', 'Fira Code', monospace; outline: none; transition: border .2s; min-height: 60px; }
+  .builder-input:focus { border-color: var(--accent); }
+  .builder-preview { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; min-height: 120px; }
+  .builder-preview .bp-label { font-size: 12px; color: var(--text2); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .builder-preview .bp-content { font-size: 15px; line-height: 1.7; }
+  .builder-preview .bp-content .highlight { color: var(--accent2); font-weight: 600; }
+  .builder-preview .bp-content .code { font-family: monospace; background: var(--surface2); padding: 1px 6px; border-radius: 4px; font-size: 14px; color: var(--orange); }
+  .builder-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .builder-preset-btn { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text2); cursor: pointer; font-size: 13px; transition: all .2s; }
+  .builder-preset-btn:hover { border-color: var(--accent); color: var(--text); }
+  .progress-overall { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 20px; display: flex; align-items: center; gap: 16px; }
+  .progress-bar-wrap { flex: 1; background: var(--surface2); border-radius: 10px; height: 8px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 10px; transition: width .5s ease; width: 0%; }
+  .progress-text { font-size: 14px; color: var(--text2); white-space: nowrap; }
+  @media (max-width: 640px) { .header { padding: 16px; } .header h1 { font-size: 22px; } .tab-btn { font-size: 12px; padding: 12px 4px; } .container { padding: 16px 12px; } .quiz-card { padding: 20px; } .quiz-q { font-size: 16px; } .fc-card { padding: 24px 16px; } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  .fade-in { animation: fadeIn .3s ease; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🪝 第 6 课：Hooks 钩子系统</h1>
+  <p>拦截和扩展 Claude Code 的行为 · 28 种事件 · 5 种钩子类型</p>
+  <div class="badge">Claude Code 2.1.131 · 2026 年 5 月</div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="browse">📋 概念浏览器</button>
+  <button class="tab-btn" data-tab="quiz">✍️ 测验</button>
+  <button class="tab-btn" data-tab="flashcards">🃏 闪卡</button>
+  <button class="tab-btn" data-tab="builder">🔧 Hook 配置器</button>
+</div>
+
+<div class="container">
+
+  <div class="tab-content active" id="tab-browse">
+    <div class="progress-overall">
+      <span style="font-size:14px;color:var(--text2);">学习进度</span>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progressBar" style="width:0%"></div></div>
+      <span class="progress-text" id="progressText">0 / 0</span>
+    </div>
+    <input type="text" class="search-box" id="cmdSearch" placeholder="搜索钩子概念，如 PreToolUse、PostProcess..." autocomplete="off">
+    <div class="cat-filters">
+      <button class="cat-btn active" data-cat="all">全部</button>
+      <button class="cat-btn" data-cat="event">🔔 钩子事件</button>
+      <button class="cat-btn" data-cat="type">📂 钩子类型</button>
+      <button class="cat-btn" data-cat="scope">🎯 作用域</button>
+      <button class="cat-btn" data-cat="example">💡 示例</button>
+    </div>
+    <div class="cmd-grid" id="cmdGrid"></div>
+  </div>
+
+  <div class="tab-content" id="tab-quiz"><div id="quizArea"></div></div>
+  <div class="tab-content" id="tab-flashcards"><div id="fcArea"></div></div>
+
+  <div class="tab-content" id="tab-builder">
+    <p style="color:var(--text2);margin-bottom:16px;">选择预设模板，或编写自己的 hooks 配置。</p>
+    <div class="builder-presets">
+      <button class="builder-preset-btn" data-preset="security">安全检查</button>
+      <button class="builder-preset-btn" data-preset="logging">操作日志</button>
+      <button class="builder-preset-btn" data-preset="lint">自动格式化</button>
+      <button class="builder-preset-btn" data-preset="custom">自定义</button>
+    </div>
+    <div class="builder-area">
+      <textarea class="builder-input" id="builderInput" rows="10" spellcheck="false"></textarea>
+      <div class="builder-preview">
+        <div class="bp-label">📦 配置预览</div>
+        <div class="bp-content" id="builderPreview">选择一个预设...</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const COMMANDS = [
+  // 钩子事件
+  { name: "PreToolUse", desc: "在工具调用之前触发", cat: "event", detail: "最常用的事件。在 Claude 调用工具前执行，可以：修改参数、拦截调用、添加安全检查。返回修改后的参数或阻止调用。<code>block: true</code> 会阻止原工具执行。", example: 'PreToolUse:\n  - name: check-write-permit\n    block: true\n    fn: |\n      if [[ "$TOOL" == "Edit" ]] && [[ "$ARGUMENTS" == *"config"* ]]; then\n        echo "{\\"error\\":\\"禁止修改配置文件\\"}"\n        exit 1\n      fi' },
+  { name: "PostToolUse", desc: "在工具调用之后触发", cat: "event", detail: "工具执行完成后触发，可以检查、过滤或转换工具输出。适合：日志记录、结果验证、数据脱敏。", example: 'PostToolUse:\n  - name: log-tool-use\n    fn: |\n      echo "[$(date)] $TOOL 执行完成" >> .claude/.tool.log' },
+  { name: "PreQuery", desc: "在发送查询给 AI 前触发", cat: "event", detail: "在用户消息传递给 Claude 之前拦截。可以：注入上下文、修改用户输入、添加系统提示。适合在关键操作前附加额外指令。", example: 'PreQuery:\n  - name: inject-context\n    fn: |\n      echo "当前分支: $(git branch --show-current)"' },
+  { name: "PostQuery", desc: "在 AI 回复后触发", cat: "event", detail: "Claude 生成回复后、返回给用户前触发。可以：过滤敏感内容、格式化输出、保存回复日志。", example: 'PostQuery:\n  - name: filter-secrets\n    fn: |\n      grep -v "API_KEY|SECRET"' },
+  { name: "PreQueryItem", desc: "在单个查询项目发送前触发", cat: "event", detail: "更细粒度的事件，在消息数组中的单个条目发送前触发。适合对特定类型的消息做处理。", example: 'PreQueryItem:\n  - name: check-image-size\n    fn: |\n      echo "检查消息大小..."' },
+  { name: "PostQueryItem", desc: "在单个查询项目接收后触发", cat: "event", detail: "在接收单个回复条目后触发。适合流式场景中的逐项处理。", example: "PostQueryItem:\n  - name: track-stream\n    fn: |\n      echo '处理了一个回复块'" },
+  { name: "PreQueryToolUse", desc: "AI 生成工具调用前触发", cat: "event", detail: "在 Claude 决定调用工具的推理过程中触发。比 PreToolUse 更早，适合在工具选择阶段做限制。", example: 'PreQueryToolUse:\n  - name: block-dangerous-tools\n    fn: |\n      if [[ "$TOOL" == "Bash" ]]; then\n        echo "{\\"block\\": true, \\"reason\\": \\"Bash 已禁用\\"}"\n      fi' },
+  { name: "PostQueryToolUse", desc: "AI 工具调用结果返回后触发", cat: "event", detail: "在工具结果返回给 AI 之前触发。可以：修改工具结果、隐藏敏感输出、转换数据格式。", example: 'PostQueryToolUse:\n  - name: sanitize-output\n    fn: |\n      sed "s/token-[a-z0-9]*/token-REDACTED/g"' },
+  { name: "Stop", desc: "在会话停止或中断时触发", cat: "event", detail: "当会话因完成、错误或用户中断而结束时触发。适合：清理临时文件、生成会话摘要、上报使用统计。", example: 'Stop:\n  - name: cleanup\n    fn: |\n      rm -rf .claude/tmp/*' },
+  { name: "PreStart", desc: "在会话启动前触发", cat: "event", detail: "在 Claude Code 会话开始之前执行。适合：环境检查、加载配置、启动辅助服务。", example: 'PreStart:\n  - name: check-env\n    fn: |\n      if ! command -v node &> /dev/null; then\n        echo "错误: 需要 Node.js"\n        exit 1\n      fi' },
+  // 钩子类型
+  { name: "Command Hook", desc: "拦截和响应 slash 命令", cat: "type", detail: "监听特定 slash 命令的执行。可以自定义命令行为、添加前置/后置处理。配置格式：<code>command: &lt;命令名&gt;</code>。", example: 'hooks:\n  command: doctor\n  PreQuery:\n    - name: check-version\n      fn: |\n        claude --version' },
+  { name: "HTTP Hook", desc: "通过 HTTP 请求触发的钩子", cat: "type", detail: "钩子可以发送 HTTP 请求到外部服务。配置 <code>url</code>、<code>method</code>、<code>headers</code>、<code>body</code>。适合集成本地或远程 API。", example: 'hooks:\n  PostToolUse:\n    - name: notify-webhook\n      url: http://localhost:3000/hook\n      method: POST\n      body: "{\\"tool\\":\\"$TOOL\\",\\"status\\":\\"done\\"}"' },
+  { name: "MCP Tool Hook", desc: "针对 MCP 工具的钩子", cat: "type", detail: "当 Claude 使用 MCP 工具时触发。可以拦截、修改或记录 MCP 工具调用。结合 MCP 服务器使用。", example: 'hooks:\n  mcp_tool: my-server\n  PreToolUse:\n    - name: log-mcp-call\n      fn: |\n        echo "MCP 工具 $TOOL 被调用" >> mcp.log' },
+  { name: "Prompt Hook", desc: "注入提示词片段", cat: "type", detail: "在特定位置注入自定义提示词。支持 <code>location</code>（注入位置）和条件 <code>if</code>。适合动态添加上下文。", example: 'hooks:\n  PreQuery:\n    - name: inject-prompt\n      fn: |\n        cat .claude/prompts/daily.md' },
+  { name: "Agent Hook", desc: "针对子代理的钩子", cat: "type", detail: "在子代理（Agent）启动、执行、结束时触发。可以控制子代理的行为、资源限制和日志记录。", example: 'hooks:\n  agent: explore\n  PreStart:\n    - name: setup-agent-env\n      fn: |\n        export AGENT_MODE=true' },
+  // 作用域
+  { name: "项目级别 Hooks", desc: "在项目 CLAUDE.md 中配置", cat: "scope", detail: "在项目根目录的 CLAUDE.md 中通过 <code>hooks:</code> 字段配置。影响该项目内的所有会话。适合团队共享的安全策略。", example: '# 在项目 CLAUDE.md 中\nhooks:\n  PreToolUse:\n    - name: check-deploy\n      fn: |\n        echo "检查部署权限..."' },
+  { name: "本地 Hooks", desc: "在 .claude/ 目录中配置", cat: "scope", detail: "在 <code>.claude/CLAUDE.md</code> 中配置，不会提交到 git。适合个人工作流、临时调试。", example: '# .claude/CLAUDE.md\nhooks:\n  PostToolUse:\n    - name: log-local\n      fn: |\n        echo "本地日志" >> .claude/hooks.log' },
+  { name: "全局 Hooks", desc: "在 ~/.claude/CLAUDE.md 中配置", cat: "scope", detail: "在用户级全局配置中设置，对所有项目生效。适合个人通用偏好。", example: '# ~/.claude/CLAUDE.md\nhooks:\n  PreStart:\n    - name: welcome\n      fn: |\n        echo "欢迎使用 Claude Code"' },
+  { name: "组件级 Hooks", desc: "限定在特定组件/目录生效", cat: "scope", detail: "hooks 可以和 <code>globs</code> 结合，只在特定文件路径下生效。适合微服务项目中的模块级别策略。", example: 'hooks:\n  PreToolUse:\n    - name: service-check\n      globs: ["services/*/"]\n      fn: |\n        echo "服务模块安全检查"' },
+  // 示例
+  { name: "操作日志记录", desc: "记录所有工具调用", cat: "example", detail: "最实用的 hook 场景。记录每个工具调用的事件、参数和时间。PostToolUse 和 PreToolUse 配合使用可追踪完整调用链路。", example: 'hooks:\n  PostToolUse:\n    - name: audit-log\n      fn: |\n        echo "[$(date)] $TOOL | args: $ARGUMENTS | exit: $EXIT_CODE" >> .claude/audit.log' },
+  { name: "安全检查", desc: "防止危险操作", cat: "example", detail: "在 PreToolUse 中拦截危险命令。可以检查：是否在修改关键文件、是否执行危险 shell 命令、是否访问敏感数据。block: true 可阻止执行。", example: 'hooks:\n  PreToolUse:\n    - name: no-rm-rf\n      block: true\n      fn: |\n        if [[ "$ARGUMENTS" == *"rm -rf"* ]]; then\n          echo "❌ 禁止使用 rm -rf"\n          exit 1\n        fi' },
+  { name: "自动格式化", desc: "保存前自动格式化代码", cat: "example", detail: "在文件写入后自动运行格式化工具。PostToolUse 中检测 Write/Edit 工具调用，然后触发格式化。", example: 'hooks:\n  PostToolUse:\n    - name: auto-format\n      fn: |\n        if [[ "$TOOL" == "Write" || "$TOOL" == "Edit" ]]; then\n          npm run format 2>/dev/null || true\n        fi' },
+  { name: "上下文注入", desc: "自动注入项目状态", cat: "example", detail: "每次对话开始时自动注入项目上下文。PreStart 或 PreQuery 中获取当前状态并附加到提示词中。", example: 'hooks:\n  PreStart:\n    - name: project-status\n      fn: |\n        echo "## 项目状态"\n        echo "- 分支: $(git branch --show-current 2>/dev/null)"\n        echo "- 待提交: $(git status --short | wc -l) 个文件"' },
+];
+
+const QUIZ = [
+  { q: "哪个钩子事件在工具调用之前触发？", options: ["PostToolUse", "PreToolUse", "Stop", "PreStart"], answer: 1 },
+  { q: "以下哪个不是钩子类型？", options: ["Command Hook", "HTTP Hook", "API Hook", "Agent Hook"], answer: 2 },
+  { q: "在 PreToolUse 中设置什么可以阻止原工具执行？", options: ["stop: true", "block: true", "prevent: true", "cancel: true"], answer: 1 },
+  { q: "钩子配置中的 $ARGUMENTS 变量表示什么？", options: ["钩子名称", "工具调用参数", "返回值", "错误信息"], answer: 1 },
+  { q: "哪个作用域的钩子不会被 git 提交？", options: ["项目级", "全局级", "本地 .claude/", "组件级"], answer: 2 },
+  { q: "在会话停止时触发的钩子事件是？", options: ["PreStart", "PostQuery", "Stop", "PreQuery"], answer: 2 },
+  { q: "HTTP Hook 支持哪种请求方法？", options: ["仅 GET", "仅 POST", "任意 HTTP 方法", "仅 PUT"], answer: 2 },
+  { q: "要限制钩子只在特定目录生效，应该使用哪个字段？", options: ["path", "globs", "directory", "filter"], answer: 1 },
+  { q: "PostToolUse 和 PreToolUse 什么区别？", options: ["前者在工具执行后，后者在前", "没区别", "前者只读，后者可修改", "前者只能记录日志"], answer: 0 },
+  { q: "MCP Tool Hook 用于什么场景？", options: ["管理 MCP 服务器", "拦截 MCP 工具调用", "配置 MCP 传输", "调试 MCP 连接"], answer: 1 },
+  { q: "全局 Hooks 配置在哪个文件？", options: ["项目 CLAUDE.md", ".claude/CLAUDE.md", "~/.claude/CLAUDE.md", "settings.json"], answer: 2 },
+  { q: "PreQueryItem 和 PreQuery 什么关系？", options: ["完全一样", "PreQueryItem 更细粒度", "PreQuery 更细粒度", "互斥的"], answer: 1 },
+  { q: "以下哪个变量在 Hook 中不可用？", options: ["$TOOL", "$ARGUMENTS", "$EXIT_CODE", "$SESSION_ID"], answer: 3 },
+  { q: "Agent Hook 用于拦截什么？", options: ["用户消息", "子代理行为", "文件操作", "网络请求"], answer: 1 },
+  { q: "PreQuery 事件在什么时候触发？", options: ["工具返回结果后", "用户消息发送给 AI 前", "会话结束时", "文件写入后"], answer: 1 },
+];
+
+const FLASHCARDS = [
+  { q: "工具调用前触发的事件", a: "PreToolUse" },
+  { q: "工具调用后触发的事件", a: "PostToolUse" },
+  { q: "会话停止时触发的事件", a: "Stop" },
+  { q: "消息发送给 AI 前触发", a: "PreQuery" },
+  { q: "AI 回复后触发", a: "PostQuery" },
+  { q: "阻止原工具执行的参数", a: "block: true" },
+  { q: "5 种钩子类型", a: "Command, HTTP, MCP Tool, Prompt, Agent" },
+  { q: "全局钩子的配置文件", a: "~/.claude/CLAUDE.md" },
+  { q: "本地钩子的配置文件", a: ".claude/CLAUDE.md" },
+  { q: "限制钩子目录的字段", a: "globs" },
+  { q: "HTTP Hook 的三种配置要素", a: "url, method, body" },
+  { q: "钩子中获取工具名称的变量", a: "$TOOL" },
+  { q: "钩子中获取参数的变量", a: "$ARGUMENTS" },
+  { q: "MCP Tool Hook 的用途", a: "拦截 MCP 工具调用" },
+  { q: "PreToolUse 中安全检查示例", a: "检查 rm -rf、修改 config 等" },
+  { q: "最佳实践：操作日志", a: "PostToolUse 记录 $TOOL + $ARGUMENTS + $EXIT_CODE" },
+  { q: "Agent Hook 用于什么场景", a: "控制子代理行为" },
+  { q: "Command Hook 用途", a: "拦截 slash 命令" },
+  { q: "Prompt Hook 用途", a: "注入提示词片段" },
+  { q: "会话启动前触发的事件", a: "PreStart" },
+];
+
+const PRESETS = {
+  security: `hooks:
+  PreToolUse:
+    - name: block-dangerous-commands
+      block: true
+      fn: |
+        case "$ARGUMENTS" in
+          *"rm -rf"*|*"git push --force"*)
+            echo "{\\"error\\":\\"该操作已被安全钩子禁止\\"}"
+            exit 1
+            ;;
+        esac
+
+    - name: check-config-modification
+      block: true
+      fn: |
+        if [[ "$TOOL" == "Edit" ]] && [[ "$ARGUMENTS" == *".env"* ]]; then
+          echo "{\\"error\\":\\"禁止修改 .env 文件\\"}"
+          exit 1
+        fi`,
+
+  logging: `hooks:
+  PreToolUse:
+    - name: trace-start
+      fn: |
+        echo "[$(date +%H:%M:%S)] → $TOOL" >> .claude/trace.log
+
+  PostToolUse:
+    - name: trace-end
+      fn: |
+        echo "[$(date +%H:%M:%S)] ← $TOOL (exit: $EXIT_CODE)" >> .claude/trace.log
+
+  Stop:
+    - name: summary
+      fn: |
+        echo "--- 会话结束: $(date) ---" >> .claude/trace.log`,
+
+  lint: `hooks:
+  PostToolUse:
+    - name: auto-format-staged
+      fn: |
+        if [[ "$TOOL" == "Edit" || "$TOOL" == "Write" ]]; then
+          npm run lint:fix 2>/dev/null
+          echo "代码已自动格式化"
+        fi
+
+  PreQuery:
+    - name: check-lint-before-response
+      fn: |
+        if git diff --name-only --cached | grep -q "\\\\.js$\\|\\\\.ts$"; then
+          echo "暂存区中有未格式化的文件"
+        fi`,
+
+  custom: `hooks:
+  PreToolUse:
+    - name: custom-check
+      fn: |
+        echo "自定义预处理逻辑"
+`;
+};
+
+// ========== STATE ==========
+let studiedSet = new Set();
+let currentCat = 'all';
+let quizState = { current: 0, score: 0, answered: false, results: [] };
+let fcState = { current: 0, flipped: false };
+
+function renderCommands() {
+  const grid = document.getElementById('cmdGrid');
+  const search = document.getElementById('cmdSearch').value.toLowerCase();
+  let filtered = COMMANDS.filter(c => {
+    if (currentCat !== 'all' && c.cat !== currentCat) return false;
+    if (search && !c.name.toLowerCase().includes(search) && !c.desc.toLowerCase().includes(search)) return false;
+    return true;
+  });
+  grid.innerHTML = filtered.map(c => `
+    <div class="cmd-card fade-in" data-name="${c.name}" onclick="toggleDetail(this)">
+      <div class="cmd-name">${c.name}</div>
+      <div class="cmd-desc">${c.desc}</div>
+      <div class="cmd-tags"><span class="cat-${c.cat}">${catLabel(c.cat)}</span></div>
+      <div class="cmd-detail">
+        ${c.detail}
+        ${c.example ? `<div class="example">${c.example}</div>` : ''}
+        <button class="quiz-restart-btn" style="margin:8px 0 0;display:inline-block;padding:4px 16px;font-size:12px;" onclick="event.stopPropagation();markStudied('${c.name}')">✅ 标记为已学</button>
+      </div>
+    </div>
+  `).join('');
+  updateProgress();
+}
+
+function catLabel(cat) {
+  const m = { event: '🔔 钩子事件', type: '📂 钩子类型', scope: '🎯 作用域', example: '💡 示例' };
+  return m[cat] || cat;
+}
+
+function toggleDetail(el) {
+  const detail = el.querySelector('.cmd-detail');
+  const isOpen = detail.classList.contains('show');
+  document.querySelectorAll('.cmd-detail.show').forEach(d => d.classList.remove('show'));
+  if (!isOpen) { detail.classList.add('show'); markStudied(el.dataset.name, true); }
+}
+
+function markStudied(name, silent) { studiedSet.add(name); updateProgress(); }
+function updateProgress() {
+  const total = COMMANDS.length; const done = studiedSet.size;
+  document.getElementById('progressBar').style.width = Math.min(100, Math.round((done / total) * 100)) + '%';
+  document.getElementById('progressText').textContent = done + ' / ' + total;
+}
+
+function renderQuiz() {
+  const area = document.getElementById('quizArea'); const s = quizState;
+  if (s.current >= QUIZ.length) {
+    const pct = Math.round((s.score / QUIZ.length) * 100);
+    area.innerHTML = `<div class="quiz-card fade-in" style="text-align:center;"><div style="font-size:24px;margin-bottom:8px;">🎉</div><div class="quiz-score">${s.score} / ${QUIZ.length}</div><div style="color:var(--text2);font-size:16px;margin-bottom:8px;">正确率 ${pct}%</div>${pct === 100 ? '<p style="color:var(--green);">完美！Hooks 系统完全掌握！</p>' : pct >= 70 ? '<p style="color:var(--accent2);">很好！再复习一下薄弱的地方吧。</p>' : '<p style="color:var(--orange);">继续加油，多看看概念浏览器里的内容。</p>'}<button class="quiz-next-btn" onclick="resetQuiz()">🔄 重新测试</button></div>`;
+    return;
+  }
+  const q = QUIZ[s.current];
+  area.innerHTML = `
+    <div class="quiz-progress">${QUIZ.map((_, i) => `<div class="quiz-dot ${i === s.current ? 'active' : s.results[i] === true ? 'correct' : s.results[i] === false ? 'wrong' : ''}"></div>`).join('')}</div>
+    <div class="quiz-card fade-in">
+      <div style="text-align:center;color:var(--text2);font-size:13px;margin-bottom:8px;">第 ${s.current+1} / ${QUIZ.length} 题</div>
+      <div class="quiz-q">${q.q}</div>
+      <div class="quiz-options" id="quizOptions">${q.options.map((opt, i) => `<button class="quiz-opt" data-idx="${i}" onclick="answerQuiz(${i})">${opt}</button>`).join('')}</div>
+      <div class="quiz-feedback" id="quizFeedback"></div>
+      <button class="quiz-next-btn" id="quizNextBtn" style="display:none;" onclick="nextQuiz()">下一题 →</button>
+    </div>`;
+}
+
+function answerQuiz(idx) {
+  const s = quizState; if (s.answered) return;
+  s.answered = true; const q = QUIZ[s.current];
+  document.querySelectorAll('.quiz-opt').forEach((el, i) => {
+    el.classList.add('disabled');
+    if (i === q.answer) el.classList.add('correct');
+    if (i === idx && idx !== q.answer) el.classList.add('wrong');
+    if (i === idx) el.classList.add('selected');
+  });
+  const fb = document.getElementById('quizFeedback');
+  if (idx === q.answer) { s.score++; s.results[s.current] = true; fb.className = 'quiz-feedback show correct'; fb.textContent = '✅ 正确！'; }
+  else { s.results[s.current] = false; fb.className = 'quiz-feedback show wrong'; fb.textContent = '❌ 正确答案是：' + q.options[q.answer]; }
+  document.getElementById('quizNextBtn').style.display = 'block';
+  updateProgress();
+}
+function nextQuiz() { quizState.current++; quizState.answered = false; renderQuiz(); }
+function resetQuiz() { quizState = { current: 0, score: 0, answered: false, results: [] }; renderQuiz(); }
+
+function renderFlashcards() {
+  const s = fcState; const fc = FLASHCARDS[s.current];
+  document.getElementById('fcArea').innerHTML = `
+    <div class="fc-card" onclick="flipCard()">
+      <div class="fc-label">${s.flipped ? '答案' : '问题'}</div>
+      <div class="fc-question">${s.flipped ? '' : fc.q}</div>
+      <div class="fc-answer ${s.flipped ? 'show' : ''}">${s.flipped ? fc.a : ''}</div>
+      <div class="fc-hint">${s.flipped ? '点击回到问题' : '点击翻转卡片'}</div>
+    </div>
+    <div class="fc-controls">
+      <button class="fc-btn prev" onclick="prevCard()">← 上一张</button>
+      <button class="fc-btn next" onclick="nextCard()">下一张 →</button>
+    </div>
+    <div class="fc-progress">${s.current + 1} / ${FLASHCARDS.length}</div>`;
+}
+function flipCard() { fcState.flipped = !fcState.flipped; renderFlashcards(); }
+function nextCard() { if (fcState.current < FLASHCARDS.length - 1) fcState.current++; else fcState.current = 0; fcState.flipped = false; renderFlashcards(); }
+function prevCard() { if (fcState.current > 0) fcState.current--; else fcState.current = FLASHCARDS.length - 1; fcState.flipped = false; renderFlashcards(); }
+
+function renderBuilder(preset) {
+  const input = document.getElementById('builderInput');
+  const preview = document.getElementById('builderPreview');
+  input.value = PRESETS[preset] || preset;
+  const text = input.value;
+  let html = '';
+  const events = text.match(/^\s{2}\w+:/gm);
+  const hooks = text.match(/^\s{4}- name:.*/gm);
+  const blocked = text.includes('block: true');
+  if (events) html += `<div>钩子事件：${events.map(e => `<span class="code">${e.trim()}</span>`).join('、')}</div>`;
+  if (hooks) html += `<div style="margin-top:4px;">${hooks.length} 个钩子处理器</div>`;
+  if (blocked) html += `<div style="margin-top:4px;color:var(--orange);">🛡️ 包含安全拦截 (block: true)</div>`;
+  if (!events) html = '<span style="color:var(--text2);">输入 hooks 配置即可预览</span>';
+  preview.innerHTML = html || '<span style="color:var(--text2);">输入 hooks 配置即可预览</span>';
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'quiz') renderQuiz();
+    if (btn.dataset.tab === 'flashcards') renderFlashcards();
+    if (btn.dataset.tab === 'builder') renderBuilder('security');
+  });
+});
+document.getElementById('cmdSearch').addEventListener('input', renderCommands);
+document.querySelectorAll('.cat-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active'); currentCat = btn.dataset.cat; renderCommands();
+  });
+});
+document.getElementById('builderInput').addEventListener('input', () => renderBuilder(document.getElementById('builderInput').value));
+document.querySelectorAll('.builder-preset-btn').forEach(btn => { btn.addEventListener('click', () => renderBuilder(btn.dataset.preset)); });
+
+renderCommands();
+</script>
+</body>
+</html>

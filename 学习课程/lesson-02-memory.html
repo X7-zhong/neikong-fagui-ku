@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 2 课：Memory 交互式学习</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #242837;
+    --border: #2d3248;
+    --text: #e4e6ef;
+    --text2: #9298b0;
+    --accent: #7c5cfc;
+    --accent2: #9d7aff;
+    --green: #4ade80;
+    --red: #f87171;
+    --orange: #fb923c;
+    --blue: #60a5fa;
+    --radius: 12px;
+    --shadow: 0 4px 24px rgba(0,0,0,.4);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+  .header {
+    background: linear-gradient(135deg, #1a1d27 0%, #242837 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 24px 32px;
+    text-align: center;
+  }
+  .header h1 { font-size: 28px; background: linear-gradient(135deg, var(--accent2), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .header p { color: var(--text2); margin-top: 4px; font-size: 15px; }
+  .header .badge { display: inline-block; background: var(--accent); color: #fff; padding: 2px 12px; border-radius: 20px; font-size: 12px; margin-top: 8px; }
+  .tabs {
+    display: flex; gap: 0; background: var(--surface); border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .tab-btn {
+    flex: 1; padding: 14px 8px; border: none; background: transparent; color: var(--text2);
+    font-size: 14px; cursor: pointer; border-bottom: 2px solid transparent;
+    transition: all .2s; font-weight: 500;
+  }
+  .tab-btn:hover { color: var(--text); background: var(--surface2); }
+  .tab-btn.active { color: var(--accent2); border-bottom-color: var(--accent2); background: rgba(124,92,252,.08); }
+  .container { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .search-box {
+    width: 100%; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text); font-size: 15px; outline: none;
+    transition: border .2s; margin-bottom: 20px;
+  }
+  .search-box:focus { border-color: var(--accent); }
+  .search-box::placeholder { color: var(--text2); }
+  .cat-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .cat-btn {
+    padding: 6px 16px; border-radius: 20px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text2); cursor: pointer; font-size: 13px;
+    transition: all .2s;
+  }
+  .cat-btn:hover { border-color: var(--accent); color: var(--text); }
+  .cat-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .cmd-grid { display: grid; gap: 12px; }
+  .cmd-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 20px; transition: all .2s; cursor: pointer;
+  }
+  .cmd-card:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: var(--shadow); }
+  .cmd-card.hidden { display: none; }
+  .cmd-card .cmd-name {
+    font-family: 'SF Mono', 'Fira Code', monospace; font-size: 16px; font-weight: 600;
+    color: var(--accent2); margin-bottom: 4px;
+  }
+  .cmd-card .cmd-desc { color: var(--text2); font-size: 14px; }
+  .cmd-card .cmd-tags { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .cmd-card .cmd-tags span {
+    font-size: 11px; padding: 2px 10px; border-radius: 10px;
+    background: var(--surface2); color: var(--text2);
+  }
+  .cmd-card .cmd-tags .cat-hierarchy { background: rgba(124,92,252,.15); color: var(--accent2); }
+  .cmd-card .cmd-tags .cat-commands { background: rgba(74,222,128,.15); color: var(--green); }
+  .cmd-card .cmd-tags .cat-rules { background: rgba(251,191,36,.15); color: var(--orange); }
+  .cmd-card .cmd-tags .cat-advanced { background: rgba(96,165,250,.15); color: var(--blue); }
+  .cmd-card .cmd-detail {
+    display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+    color: var(--text); font-size: 14px; line-height: 1.7;
+  }
+  .cmd-card .cmd-detail.show { display: block; }
+  .cmd-card .cmd-detail code {
+    background: var(--surface2); padding: 1px 6px; border-radius: 4px; font-size: 13px;
+    font-family: 'SF Mono', 'Fira Code', monospace; color: var(--orange);
+  }
+  .cmd-card .cmd-detail .example {
+    background: var(--surface2); border-radius: 8px; padding: 12px; margin: 8px 0;
+    font-family: 'SF Mono', 'Fira Code', monospace; font-size: 13px; color: var(--green);
+    white-space: pre-wrap; border-left: 3px solid var(--accent);
+  }
+  .quiz-progress {
+    display: flex; gap: 8px; justify-content: center; margin-bottom: 24px;
+  }
+  .quiz-dot {
+    width: 12px; height: 12px; border-radius: 50%; background: var(--surface2);
+    transition: all .3s; border: 2px solid var(--border);
+  }
+  .quiz-dot.active { background: var(--accent); border-color: var(--accent2); box-shadow: 0 0 12px rgba(124,92,252,.4); }
+  .quiz-dot.correct { background: var(--green); border-color: var(--green); }
+  .quiz-dot.wrong { background: var(--red); border-color: var(--red); }
+  .quiz-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 32px; max-width: 600px; margin: 0 auto;
+  }
+  .quiz-q { font-size: 18px; font-weight: 600; margin-bottom: 24px; text-align: center; }
+  .quiz-options { display: flex; flex-direction: column; gap: 10px; }
+  .quiz-opt {
+    padding: 14px 18px; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; color: var(--text); cursor: pointer; text-align: left;
+    font-size: 15px; transition: all .2s;
+  }
+  .quiz-opt:hover { border-color: var(--accent); background: rgba(124,92,252,.1); }
+  .quiz-opt.selected { border-color: var(--accent); background: rgba(124,92,252,.15); }
+  .quiz-opt.correct { border-color: var(--green); background: rgba(74,222,128,.1); }
+  .quiz-opt.wrong { border-color: var(--red); background: rgba(248,113,113,.1); }
+  .quiz-opt.disabled { pointer-events: none; opacity: .7; }
+  .quiz-feedback {
+    margin-top: 16px; padding: 12px 16px; border-radius: 10px; font-size: 14px; display: none;
+  }
+  .quiz-feedback.show { display: block; }
+  .quiz-feedback.correct { background: rgba(74,222,128,.1); border: 1px solid rgba(74,222,128,.3); color: var(--green); }
+  .quiz-feedback.wrong { background: rgba(248,113,113,.1); border: 1px solid rgba(248,113,113,.3); color: var(--red); }
+  .quiz-score {
+    text-align: center; font-size: 48px; font-weight: 700; margin: 20px 0;
+    background: linear-gradient(135deg, var(--accent2), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .quiz-next-btn {
+    display: block; margin: 20px auto 0; padding: 12px 32px;
+    background: var(--accent); color: #fff; border: none; border-radius: 10px;
+    font-size: 16px; cursor: pointer; transition: all .2s;
+  }
+  .quiz-next-btn:hover { background: var(--accent2); transform: translateY(-1px); }
+  .quiz-restart-btn {
+    display: block; margin: 12px auto 0; padding: 10px 24px;
+    background: transparent; color: var(--text2); border: 1px solid var(--border); border-radius: 10px;
+    font-size: 14px; cursor: pointer; transition: all .2s;
+  }
+  .quiz-restart-btn:hover { border-color: var(--accent); color: var(--text); }
+  .fc-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 40px 32px; max-width: 500px; margin: 0 auto; text-align: center; min-height: 200px;
+    display: flex; flex-direction: column; justify-content: center; cursor: pointer;
+    transition: all .3s; user-select: none;
+  }
+  .fc-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow); }
+  .fc-card .fc-label { font-size: 13px; color: var(--text2); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 2px; }
+  .fc-card .fc-question { font-size: 22px; font-weight: 600; }
+  .fc-card .fc-answer { font-size: 18px; color: var(--accent2); display: none; }
+  .fc-card .fc-answer.show { display: block; }
+  .fc-card .fc-hint { font-size: 13px; color: var(--text2); margin-top: 20px; }
+  .fc-controls { display: flex; gap: 12px; justify-content: center; margin-top: 20px; }
+  .fc-btn {
+    padding: 10px 28px; border-radius: 10px; border: none; font-size: 15px; cursor: pointer;
+    transition: all .2s; font-weight: 500;
+  }
+  .fc-btn.prev { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+  .fc-btn.prev:hover { border-color: var(--accent); color: var(--text); }
+  .fc-btn.next { background: var(--accent); color: #fff; }
+  .fc-btn.next:hover { background: var(--accent2); transform: translateY(-1px); }
+  .fc-progress { text-align: center; color: var(--text2); font-size: 14px; margin-top: 16px; }
+  .builder-area { display: flex; flex-direction: column; gap: 16px; }
+  .builder-input {
+    width: 100%; padding: 16px; background: #1a1d27; border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text); font-size: 16px;
+    font-family: 'SF Mono', 'Fira Code', monospace; outline: none;
+    transition: border .2s; min-height: 60px;
+  }
+  .builder-input:focus { border-color: var(--accent); }
+  .builder-preview {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 24px; min-height: 120px;
+  }
+  .builder-preview .bp-label { font-size: 12px; color: var(--text2); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .builder-preview .bp-content { font-size: 15px; line-height: 1.7; }
+  .builder-preview .bp-content .highlight { color: var(--accent2); font-weight: 600; }
+  .builder-preview .bp-content .code { font-family: monospace; background: var(--surface2); padding: 1px 6px; border-radius: 4px; font-size: 14px; color: var(--orange); }
+  .builder-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .builder-preset-btn {
+    padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text2); cursor: pointer; font-size: 13px; transition: all .2s;
+  }
+  .builder-preset-btn:hover { border-color: var(--accent); color: var(--text); }
+  .progress-overall {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 20px; margin-bottom: 20px; display: flex; align-items: center; gap: 16px;
+  }
+  .progress-bar-wrap { flex: 1; background: var(--surface2); border-radius: 10px; height: 8px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 10px; transition: width .5s ease; width: 0%; }
+  .progress-text { font-size: 14px; color: var(--text2); white-space: nowrap; }
+  @media (max-width: 640px) {
+    .header { padding: 16px; }
+    .header h1 { font-size: 22px; }
+    .tab-btn { font-size: 12px; padding: 12px 4px; }
+    .container { padding: 16px 12px; }
+    .quiz-card { padding: 20px; }
+    .quiz-q { font-size: 16px; }
+    .fc-card { padding: 24px 16px; }
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  .fade-in { animation: fadeIn .3s ease; }
+  .hl-box { background: var(--surface2); border-left: 3px solid var(--accent); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 8px 0; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🧠 第 2 课：Memory 系统</h1>
+  <p>掌握 Claude Code 的记忆层级 · 用 CLAUDE.md 让 AI 理解你的项目</p>
+  <div class="badge">Claude Code 2.1.131 · 2026 年 5 月</div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="browse">📋 概念浏览器</button>
+  <button class="tab-btn" data-tab="quiz">✍️ 测验</button>
+  <button class="tab-btn" data-tab="flashcards">🃏 闪卡</button>
+  <button class="tab-btn" data-tab="builder">🔧 CLAUDE.md 构建器</button>
+</div>
+
+<div class="container">
+
+  <!-- ========== BROWSER TAB ========== -->
+  <div class="tab-content active" id="tab-browse">
+    <div class="progress-overall">
+      <span style="font-size:14px;color:var(--text2);">学习进度</span>
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="progressBar" style="width:0%"></div>
+      </div>
+      <span class="progress-text" id="progressText">0 / 0</span>
+    </div>
+
+    <input type="text" class="search-box" id="cmdSearch" placeholder="搜索记忆概念，如 CLAUDE.md、auto memory..." autocomplete="off">
+
+    <div class="cat-filters">
+      <button class="cat-btn active" data-cat="all">全部</button>
+      <button class="cat-btn" data-cat="hierarchy">🏛️ 记忆层级</button>
+      <button class="cat-btn" data-cat="commands">⌨️ 相关命令</button>
+      <button class="cat-btn" data-cat="rules">📜 规则系统</button>
+      <button class="cat-btn" data-cat="advanced">🔬 高级技巧</button>
+    </div>
+
+    <div class="cmd-grid" id="cmdGrid"></div>
+  </div>
+
+  <!-- ========== QUIZ TAB ========== -->
+  <div class="tab-content" id="tab-quiz">
+    <div id="quizArea"></div>
+  </div>
+
+  <!-- ========== FLASHCARDS TAB ========== -->
+  <div class="tab-content" id="tab-flashcards">
+    <div id="fcArea"></div>
+  </div>
+
+  <!-- ========== BUILDER TAB ========== -->
+  <div class="tab-content" id="tab-builder">
+    <p style="color:var(--text2);margin-bottom:16px;">选择一个预设模板，或自己写 CLAUDE.md，实时预览效果。</p>
+    <div class="builder-presets">
+      <button class="builder-preset-btn" data-preset="global">全局 CLAUDE.md</button>
+      <button class="builder-preset-btn" data-preset="project">项目 CLAUDE.md</button>
+      <button class="builder-preset-btn" data-preset="auto">Auto Memory</button>
+      <button class="builder-preset-btn" data-preset="rules">规则文件</button>
+    </div>
+    <div class="builder-area">
+      <textarea class="builder-input" id="builderInput" rows="10" spellcheck="false"></textarea>
+      <div class="builder-preview">
+        <div class="bp-label">📦 预览</div>
+        <div class="bp-content" id="builderPreview">选择一个预设...</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ========== DATA ==========
+const COMMANDS = [
+  // 记忆层级
+  { name: "持久记忆 (Persistent)", desc: "跨项目、跨会话的长期记忆", cat: "hierarchy", detail: "存储在 <code>~/.claude/projects/&lt;project-hash&gt;/memory/</code>。Claude 会在每个项目中自动读写，用于记住用户的偏好、项目背景等长期信息。无需手动配置。", example: "# 自动保存在 memory/ 目录下的 .md 文件\n# 每次会话自动加载\n# Claude 可以随时写入新记忆" },
+  { name: "全局记忆 (Global)", desc: "用户级别的 CLAUDE.md，适用于所有项目", cat: "hierarchy", detail: "位于 <code>~/.claude/CLAUDE.md</code>。在这里设置你的个人偏好，如语言、编码风格、常用工具等。所有项目都会继承这个文件的设置。", example: "# ~/.claude/CLAUDE.md\n## 语言偏好\n始终使用中文回复。\n\n## Git 设置\n提交信息使用英文" },
+  { name: "项目记忆 (Project)", desc: "项目根目录的 CLAUDE.md，团队共享", cat: "hierarchy", detail: "位于项目根目录 <code>CLAUDE.md</code>（可被 git 追踪）。记录项目规范、架构、命令等。这是团队协作的核心记忆文件。用 <code>/init</code> 命令快速创建。", example: "# 项目 CLAUDE.md\n## 命令\n- 测试: pytest -v\n- 构建: npm run build\n\n## 架构\n前端: React + TypeScript\n后端: FastAPI" },
+  { name: ".claude/ 目录", desc: "项目本地配置，不提交到 git", cat: "hierarchy", detail: "位于 <code>.claude/CLAUDE.md</code>，可以被 <code>.gitignore</code> 排除。适合存放个人工作流、临时笔记、第三方工具的 API Key 等不应提交到仓库的内容。", example: ".claude/\n├── CLAUDE.md    # 本地配置\n├── skills/      # 自定义技能\n└── scheduled_tasks.json" },
+  { name: "Auto Memory", desc: "Claude 自动管理的持久记忆系统", cat: "hierarchy", detail: "存储在项目目录下的 <code>.claude/memory/</code>。Claude 会自动决定何时写入、更新或删除记忆。包含 <code>user</code>（用户画像）、<code>feedback</code>（纠正偏好）、<code>project</code>（项目状态）、<code>reference</code>（外部资源）四类。", example: ".claude/memory/\n├── user.md         # 用户角色、目标、知识\n├── feedback.md     # 纠正和确认的偏好\n├── project.md      # 项目进展、目标\n└── reference.md    # 外部系统信息" },
+  { name: "会话记忆 (Session)", desc: "当前对话中的临时上下文", cat: "hierarchy", detail: "仅在当前会话中有效。Claude 通过上下文窗口理解当前对话。上下文窗口满时可用 <code>/compact</code> 压缩。", example: "# 对话中的临时记忆\n# - 当前正在调试的 bug\n# - 临时变量\n# - 上一条指令的中间结果" },
+  { name: "计划记忆 (Plans)", desc: "存储 /plan 模式的实施计划", cat: "hierarchy", detail: "Claude 在 <code>/plan</code> 模式下创建的实施计划，存储在 <code>.claude/plans/</code> 目录。可以持久化多个计划方案供后续参考。", example: ".claude/plans/\n├── current.json   # 当前进行中的计划\n└── archived/      # 已完成的计划" },
+  { name: "任务记忆 (Tasks)", desc: "TodoWrite 工具创建的跟踪列表", cat: "hierarchy", detail: "使用 <code>TodoWrite</code> 工具管理的任务列表。帮助 Claude 追踪复杂多步骤任务的进度。任务状态（进行中/完成/待定）会持续更新。", example: 'TodoWrite中的任务状态：\n- 实现登录功能 [进行中]\n- 添加数据库模型 [待定]\n- 编写测试 [待定]' },
+  // 相关命令
+  { name: "/init", desc: "初始化项目 CLAUDE.md 文件", cat: "commands", detail: "在项目根目录创建 <code>CLAUDE.md</code>。默认会从全局和 .claude/ 目录继承设置。设置 <code>CLAUDE_CODE_NEW_INIT=1</code> 环境变量可启用交互式引导模式，Claude 会一步步问你项目信息。", example: "/init\n\n# 使用交互模式\nCLAUDE_CODE_NEW_INIT=1 claude /init" },
+  { name: "/memory", desc: "编辑 CLAUDE.md 和记忆文件", cat: "commands", detail: "打开编辑器修改当前项目的 CLAUDE.md。也用于管理 auto-memory 开关。可以用 <code>/memory</code> + 文件路径编辑特定记忆文件。", example: "/memory\n/memory .claude/memory/user.md" },
+  { name: "@ 导入", desc: "跨项目引用记忆文件", cat: "commands", detail: "使用 <code>@project-name</code> 语法导入其他项目的记忆。Claude 会读取指定项目的 <code>CLAUDE.md</code> 和 <code>.claude/CLAUDE.md</code>。<code>@全局</code> 引用全局记忆。只在会话开始时有效。", example: "@my-lib\n@全局\n@shared-config" },
+  // 规则系统
+  { name: "Always Rules", desc: "总是生效的硬性规则", cat: "rules", detail: "在 CLAUDE.md 中用 <code>## Always</code> 或 frontmatter <code>always</code> 字段定义。这些规则 Claude 必须遵守，不能违反或忽略。适合安全策略、合规要求等。", example: "---\nalways:\n- 永远不要提交 .env 文件\n- 所有 API 调用必须加错误处理\n---" },
+  { name: "Auto Rules", desc: "Claude 自动生成的规则", cat: "rules", detail: "系统会自动生成规则：代码库中已有模式的推断、用户行为偏好的学习。存储在 <code>.claude/rules-auto.md</code>。用户可以发现并确认后提升为 Always Rules。", example: "# .claude/rules-auto.md\n# Claude 发现你经常使用 pytest\n# 建议 → 添加为 always:\n# - 使用 pytest 运行测试" },
+  { name: "CLI Rules", desc: "通过命令行参数注入的规则", cat: "rules", detail: "使用 <code>claude -r \"规则内容\"</code> 在启动时注入一次性规则。适合 CI/CD、自动化脚本等场景，不持久保存。", example: "claude -r \"不要修改任何 package.json 文件\"\nclaude -r \"确保所有测试通过后再提交\"" },
+  // 高级技巧
+  { name: "Frontmatter 字段", desc: "CLAUDE.md 的元数据声明", cat: "advanced", detail: "CLAUDE.md 支持 YAML frontmatter，用 <code>---</code> 包裹。常用字段：<code>always</code>（硬性规则）、<code>globs</code>（文件匹配）、<code>config</code>（工具配置）。frontmatter 在文件最开头。", example: "---\nglobs:\n  - src/**/*.ts\n  - src/**/*.tsx\n---\n\n# 项目记忆\n..." },
+  { name: "记忆优先级", desc: "层级冲突时的覆盖规则", cat: "advanced", detail: "高优先级覆盖低优先级：<strong>Always Rules > 全局 > 项目 > .claude/ > Auto Memory > 会话</strong>。多个 CLAUDE.md 合并时，高优先级文件中的 same key 会覆盖低优先级。", example: "全局 CLAUDE.md: \"语言: 中文\"\n项目 CLAUDE.md: \"语言: 英文\"\n→ 项目级优先 → 使用英文" },
+  { name: "Memory Decay", desc: "记忆随时间的衰减机制", cat: "advanced", detail: "auto memory 有生命周期管理。六类记忆有不同 TTL：user 类型 180 天、feedback 120 天、project 90 天、reference 365 天。过期记忆会被自动清理或归档。", example: "类型      默认 TTL\nuser      180 天\nfeedback  120 天\nproject   90 天\nreference 365 天" },
+  { name: "Rules Discovery", desc: "发现并确认 AI 学到的规则", cat: "advanced", detail: "Claude 会主动发现项目中的隐含规则并写入 auto-rules。用户可以选择确认（promote to always）、修改或拒绝。这是渐进式的规则积累机制。", example: "# Claude 发现\n# - 测试文件在 tests/ 目录\n# - 使用 pytest fixture\n# - 命名约定: test_*.py\n→ 建议添加为 always" },
+];
+
+const QUIZ = [
+  { q: "CLAUDE.md 项目记忆文件存放在哪里？", options: ["~/.claude/CLAUDE.md", "项目根目录/CLAUDE.md", ".claude/CLAUDE.md", "src/CLAUDE.md"], answer: 1 },
+  { q: "哪个命令可以快速创建项目 CLAUDE.md？", options: ["/create", "/init", "/memory", "/new"], answer: 1 },
+  { q: "全局 CLAUDE.md 存放在什么位置？", options: ["项目根目录", "~/.claude/CLAUDE.md", ".claude/CLAUDE.md", "/etc/claude/"], answer: 1 },
+  { q: "以下哪种记忆的优先级最高？", options: ["全局记忆", "项目记忆", "会话记忆", "Always Rules"], answer: 3 },
+  { q: "Auto Memory 中哪种类型的默认 TTL 最长？", options: ["user (180天)", "feedback (120天)", "project (90天)", "reference (365天)"], answer: 3 },
+  { q: "@ 导入语法在什么时候生效？", options: ["任何时候", "仅在会话开始时", "仅 /plan 模式", "仅 /init 时"], answer: 1 },
+  { q: "CLI Rules 通过哪个命令行参数注入？", options: ["-r", "-R", "--rule", "--inject"], answer: 0 },
+  { q: "以下哪个不是 Auto Memory 的记忆类型？", options: ["user", "feedback", "session", "reference"], answer: 2 },
+  { q: ".claude/ 目录下的 CLAUDE.md 有什么特点？", options: ["可以被 git 追踪", "可以被 .gitignore 排除", "优先级最高", "自动同步到云端"], answer: 1 },
+  { q: "持久记忆 (Persistent) 存储在什么位置？", options: ["项目根目录", "~/.claude/projects/<hash>/memory/", "~/.claude/memory/", "当前目录/.memory/"], answer: 1 },
+  { q: "用户确认 auto-rules 后，规则会提升为什么？", options: ["CLI Rules", "Always Rules", "Session Rules", "Soft Rules"], answer: 1 },
+  { q: "CLAUDE.md 前端 frontmatter 用什么格式？", options: ["JSON", "YAML", "TOML", "INI"], answer: 1 },
+  { q: "Auto Memory 由谁管理？", options: ["用户手动管理", "Claude 自动管理", "定时任务管理", "插件管理"], answer: 1 },
+  { q: "以下哪种记忆仅在当前对话中有效？", options: ["持久记忆", "项目记忆", "会话记忆", "全局记忆"], answer: 2 },
+  { q: "计划记忆 (Plans) 存储在哪个目录？", options: [".claude/plans/", ".claude/memory/", "plans/", ".plans/"], answer: 0 },
+];
+
+const FLASHCARDS = [
+  { q: "全局 CLAUDE.md 的路径", a: "~/.claude/CLAUDE.md" },
+  { q: "项目 CLAUDE.md 的路径", a: "项目根目录/CLAUDE.md" },
+  { q: "本地 CLAUDE.md 的路径", a: ".claude/CLAUDE.md" },
+  { q: "创建 CLAUDE.md 的命令", a: "/init" },
+  { q: "编辑 CLAUDE.md 的命令", a: "/memory" },
+  { q: "最高优先级的记忆类型", a: "Always Rules" },
+  { q: "跨项目引用记忆的语法", a: "@project-name" },
+  { q: "CLI 注入规则的参数", a: "-r \"规则内容\"" },
+  { q: "Auto Memory 的四种类型", a: "user, feedback, project, reference" },
+  { q: "记忆层级顺序（高到低）", a: "Always > 全局 > 项目 > .claude/ > Auto > 会话" },
+  { q: "Auto Memory 中 feedback 的 TTL", a: "120 天" },
+  { q: "Auto Rules 提升后变成什么？", a: "Always Rules" },
+  { q: "持久记忆的存储路径", a: "~/.claude/projects/<hash>/memory/" },
+  { q: "计划记忆的存储目录", a: ".claude/plans/" },
+  { q: "CLAUDE.md frontmatter 格式", a: "YAML" },
+  { q: "Auto Rules 存储在哪个文件", a: ".claude/rules-auto.md" },
+  { q: "参考类型记忆 (reference) 的 TTL", a: "365 天" },
+  { q: "CLI Rules 的使用场景", a: "CI/CD、一次性任务" },
+  { q: "@全局 导入的是什么？", a: "全局记忆 (~/.claude/CLAUDE.md)" },
+  { q: "交互式 /init 需要设什么环境变量", a: "CLAUDE_CODE_NEW_INIT=1" },
+];
+
+const PRESETS = {
+  global: `---
+name: Global CLAUDE.md
+description: 个人全局偏好设置
+---
+
+## 语言偏好
+
+始终使用中文回复。
+
+## 编码风格
+
+- 使用 TypeScript 严格模式
+- 优先使用 const 而非 let
+- 函数使用箭头函数
+- 使用 2 空格缩进
+
+## Git 设置
+
+- 提交信息使用英文，遵循 Conventional Commits
+- 不要在提交信息中添加 Co-Authored-By`,
+
+  project: `---
+name: Project CLAUDE.md
+description: 团队共享项目规范
+globs:
+  - src/**/*.ts
+  - src/**/*.tsx
+always:
+  - 新功能必须有单元测试
+  - 不要提交 .env 文件到仓库
+---
+
+## 命令
+
+- 启动开发：npm run dev
+- 运行测试：npm test
+- 代码检查：npm run lint
+
+## 架构
+
+前端：React + TypeScript + Tailwind
+后端：Node.js + Express + PostgreSQL`,
+
+  auto: `---
+name: auto
+description: 用户学习偏好
+---
+
+我主要从事全栈 Web 开发，使用 React 和 Node.js。
+
+## 工作习惯
+
+- 先写测试再写实现
+- 小步提交，每个提交只做一件事
+- 优先使用成熟稳定的库
+
+## 沟通偏好
+
+- 需要解释时，用具体例子说明
+- 代码审查时，指出问题并给出修复方案`,
+
+  rules: `---
+name: rules
+description: 安全规则配置
+always:
+  - 永远不要使用 rm -rf 命令
+  - 永远不要修改 package-lock.json
+  - API 密钥必须从环境变量读取
+  - 生产环境部署必须经过 CI
+---
+
+## 安全策略
+
+- 代码中不能包含明文密码
+- 第三方依赖必须经过安全审查
+- 日志不能包含用户个人信息`
+};
+
+// ========== STATE ==========
+let studiedSet = new Set();
+let currentCat = 'all';
+let quizState = { current: 0, score: 0, answered: false, results: [] };
+let fcState = { current: 0, flipped: false };
+
+// ========== RENDER ==========
+function renderCommands() {
+  const grid = document.getElementById('cmdGrid');
+  const search = document.getElementById('cmdSearch').value.toLowerCase();
+  let filtered = COMMANDS.filter(c => {
+    if (currentCat !== 'all' && c.cat !== currentCat) return false;
+    if (search && !c.name.toLowerCase().includes(search) && !c.desc.toLowerCase().includes(search)) return false;
+    return true;
+  });
+  grid.innerHTML = filtered.map(c => `
+    <div class="cmd-card fade-in" data-name="${c.name}" onclick="toggleDetail(this)">
+      <div class="cmd-name">${c.name}</div>
+      <div class="cmd-desc">${c.desc}</div>
+      <div class="cmd-tags"><span class="cat-${c.cat}">${catLabel(c.cat)}</span></div>
+      <div class="cmd-detail">
+        ${c.detail}
+        ${c.example ? `<div class="example">${c.example}</div>` : ''}
+        <button class="quiz-restart-btn" style="margin:8px 0 0;display:inline-block;padding:4px 16px;font-size:12px;" onclick="event.stopPropagation();markStudied('${c.name}')">✅ 标记为已学</button>
+      </div>
+    </div>
+  `).join('');
+  updateProgress();
+}
+
+function catLabel(cat) {
+  const m = { hierarchy: '🏛️ 记忆层级', commands: '⌨️ 相关命令', rules: '📜 规则系统', advanced: '🔬 高级技巧' };
+  return m[cat] || cat;
+}
+
+function toggleDetail(el) {
+  const detail = el.querySelector('.cmd-detail');
+  const isOpen = detail.classList.contains('show');
+  document.querySelectorAll('.cmd-detail.show').forEach(d => d.classList.remove('show'));
+  if (!isOpen) {
+    detail.classList.add('show');
+    const name = el.dataset.name;
+    markStudied(name, true);
+  }
+}
+
+function markStudied(name, silent) {
+  studiedSet.add(name);
+  updateProgress();
+}
+
+function updateProgress() {
+  const total = COMMANDS.length;
+  const done = studiedSet.size;
+  const pct = Math.min(100, Math.round((done / total) * 100));
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('progressText').textContent = `${done} / ${total}`;
+}
+
+// ========== QUIZ ==========
+function renderQuiz() {
+  const area = document.getElementById('quizArea');
+  const s = quizState;
+  if (s.current >= QUIZ.length) {
+    const pct = Math.round((s.score / QUIZ.length) * 100);
+    area.innerHTML = `
+      <div class="quiz-card fade-in" style="text-align:center;">
+        <div style="font-size:24px;margin-bottom:8px;">🎉</div>
+        <div class="quiz-score">${s.score} / ${QUIZ.length}</div>
+        <div style="color:var(--text2);font-size:16px;margin-bottom:8px;">正确率 ${pct}%</div>
+        ${pct === 100 ? '<p style="color:var(--green);">完美！记忆系统全部掌握！</p>' :
+          pct >= 70 ? '<p style="color:var(--accent2);">很好！再复习一下薄弱的地方吧。</p>' :
+          '<p style="color:var(--orange);">继续加油，多看看概念浏览器里的内容。</p>'}
+        <button class="quiz-next-btn" onclick="resetQuiz()">🔄 重新测试</button>
+      </div>
+    `;
+    return;
+  }
+  const q = QUIZ[s.current];
+  const dots = QUIZ.map((_, i) => {
+    let cls = 'quiz-dot';
+    if (i === s.current) cls += ' active';
+    else if (s.results[i] === true) cls += ' correct';
+    else if (s.results[i] === false) cls += ' wrong';
+    return `<div class="${cls}"></div>`;
+  }).join('');
+  area.innerHTML = `
+    <div class="quiz-progress">${dots}</div>
+    <div class="quiz-card fade-in">
+      <div style="text-align:center;color:var(--text2);font-size:13px;margin-bottom:8px;">第 ${s.current+1} / ${QUIZ.length} 题</div>
+      <div class="quiz-q">${q.q}</div>
+      <div class="quiz-options" id="quizOptions">
+        ${q.options.map((opt, i) => `<button class="quiz-opt" data-idx="${i}" onclick="answerQuiz(${i})">${opt}</button>`).join('')}
+      </div>
+      <div class="quiz-feedback" id="quizFeedback"></div>
+      <button class="quiz-next-btn" id="quizNextBtn" style="display:none;" onclick="nextQuiz()">下一题 →</button>
+    </div>
+  `;
+}
+
+function answerQuiz(idx) {
+  const s = quizState;
+  if (s.answered) return;
+  s.answered = true;
+  const q = QUIZ[s.current];
+  const opts = document.querySelectorAll('.quiz-opt');
+  opts.forEach((el, i) => {
+    el.classList.add('disabled');
+    if (i === q.answer) el.classList.add('correct');
+    if (i === idx && idx !== q.answer) el.classList.add('wrong');
+    if (i === idx) el.classList.add('selected');
+  });
+  const fb = document.getElementById('quizFeedback');
+  if (idx === q.answer) {
+    s.score++;
+    s.results[s.current] = true;
+    fb.className = 'quiz-feedback show correct';
+    fb.textContent = '✅ 正确！';
+  } else {
+    s.results[s.current] = false;
+    fb.className = 'quiz-feedback show wrong';
+    fb.textContent = '❌ 正确答案是：' + q.options[q.answer];
+  }
+  document.getElementById('quizNextBtn').style.display = 'block';
+  updateProgress();
+}
+
+function nextQuiz() {
+  quizState.current++;
+  quizState.answered = false;
+  renderQuiz();
+}
+
+function resetQuiz() {
+  quizState = { current: 0, score: 0, answered: false, results: [] };
+  renderQuiz();
+}
+
+// ========== FLASHCARDS ==========
+function renderFlashcards() {
+  const area = document.getElementById('fcArea');
+  const s = fcState;
+  const fc = FLASHCARDS[s.current];
+  area.innerHTML = `
+    <div class="fc-card" onclick="flipCard()">
+      <div class="fc-label">${s.flipped ? '答案' : '问题'}</div>
+      <div class="fc-question">${s.flipped ? '' : fc.q}</div>
+      <div class="fc-answer ${s.flipped ? 'show' : ''}">${s.flipped ? fc.a : ''}</div>
+      <div class="fc-hint">${s.flipped ? '点击回到问题' : '点击翻转卡片'}</div>
+    </div>
+    <div class="fc-controls">
+      <button class="fc-btn prev" onclick="prevCard()">← 上一张</button>
+      <button class="fc-btn next" onclick="nextCard()">下一张 →</button>
+    </div>
+    <div class="fc-progress">${s.current + 1} / ${FLASHCARDS.length}</div>
+  `;
+}
+
+function flipCard() {
+  fcState.flipped = !fcState.flipped;
+  renderFlashcards();
+}
+
+function nextCard() {
+  if (fcState.current < FLASHCARDS.length - 1) fcState.current++;
+  else fcState.current = 0;
+  fcState.flipped = false;
+  renderFlashcards();
+}
+
+function prevCard() {
+  if (fcState.current > 0) fcState.current--;
+  else fcState.current = FLASHCARDS.length - 1;
+  fcState.flipped = false;
+  renderFlashcards();
+}
+
+// ========== BUILDER ==========
+function renderBuilder(preset) {
+  const input = document.getElementById('builderInput');
+  const preview = document.getElementById('builderPreview');
+  input.value = PRESETS[preset] || preset;
+  const text = input.value;
+  let html = '';
+  const nameMatch = text.match(/name:\s*(.+)/);
+  const descMatch = text.match(/description:\s*(.+)/);
+  const alwaysMatch = text.match(/always:\s*\n((?:\s+- .+\n?)+)/);
+  const globsMatch = text.match(/globs:\s*\n((?:\s+- .+\n?)+)/);
+  const hasAlways = !!alwaysMatch;
+  const hasGlobs = !!globsMatch;
+  if (nameMatch) html += `<div>文件类型：<span class="highlight">${nameMatch[1]}</span></div>`;
+  if (descMatch) html += `<div style="margin-top:4px;color:var(--text2);">${descMatch[1]}</div>`;
+  if (hasGlobs) html += `<div style="margin-top:4px;"><span class="code">globs:</span> 文件匹配已配置</div>`;
+  if (hasAlways) {
+    const rules = alwaysMatch[1].split('\n').filter(l => l.trim()).length;
+    html += `<div style="margin-top:4px;color:var(--orange);">📜 ${rules} 条 Always Rules</div>`;
+  }
+  if (!nameMatch) html = '<span style="color:var(--text2);">输入 frontmatter 即可预览</span>';
+  preview.innerHTML = html || '<span style="color:var(--text2);">输入 CLAUDE.md 内容即可预览</span>';
+}
+
+// ========== EVENTS ==========
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'quiz') renderQuiz();
+    if (btn.dataset.tab === 'flashcards') renderFlashcards();
+    if (btn.dataset.tab === 'builder') renderBuilder('global');
+  });
+});
+
+document.getElementById('cmdSearch').addEventListener('input', renderCommands);
+
+document.querySelectorAll('.cat-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentCat = btn.dataset.cat;
+    renderCommands();
+  });
+});
+
+document.getElementById('builderInput').addEventListener('input', () => {
+  const text = document.getElementById('builderInput').value;
+  renderBuilder(text);
+});
+
+document.querySelectorAll('.builder-preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => renderBuilder(btn.dataset.preset));
+});
+
+// ========== INIT ==========
+renderCommands();
+</script>
+</body>
+</html>
