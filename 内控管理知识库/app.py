@@ -99,7 +99,7 @@ def rebuild_fts():
 
 @app.route('/api/search')
 def search():
-    """全文检索 API"""
+    """全文检索 API（FTS5 + LIKE 混合检索）"""
     q = request.args.get('q', '').strip()
     page = int(request.args.get('page', 1))
     per_page = int(request.args.get('per_page', 20))
@@ -109,29 +109,58 @@ def search():
         return jsonify({'results': [], 'total': 0, 'page': page})
 
     db = get_db()
-    params = []
-    conditions = []
-
-    if doc_id:
-        conditions.append('c.doc_id = ?')
-        params.append(doc_id)
 
     if q:
+        # 拆分为多个关键词（支持空格/逗号分隔）
+        terms = [t.strip() for t in q.replace(',', ' ').split() if t.strip()]
+
         # 使用 LIKE 模糊匹配（支持中文全文检索）
         like_conditions = []
-        # 按空格/逗号分割多个关键词，每个关键词独立匹配
-        terms = [t.strip() for t in q.replace(',', ' ').split() if t.strip()]
+        like_params = []
         for term in terms:
-            like_conditions.append('(c.content LIKE ? OR c.clause_title LIKE ? OR c.interpretation LIKE ?)')
-            params.extend([f'%{term}%', f'%{term}%', f'%{term}%'])
-        if like_conditions:
-            conditions.append('(' + ' AND '.join(like_conditions) + ')')
+            like_conditions.append(
+                '(c.content LIKE ? OR c.clause_title LIKE ? OR c.interpretation LIKE ?)'
+            )
+            like_params.extend([f'%{term}%', f'%{term}%', f'%{term}%'])
+        like_clause = '(' + ' AND '.join(like_conditions) + ')'
 
-    where_clause = ' AND '.join(conditions) if conditions else '1=1'
+        # FTS5 精确短语匹配（字符级索引）
+        fts_conditions = []
+        fts_params = []
+        for term in terms:
+            fts_conditions.append(
+                'c.id IN (SELECT rowid FROM clauses_fts WHERE clauses_fts MATCH ?)'
+            )
+            fts_params.append(term)
+
+        fts_clause = '(' + ' AND '.join(fts_conditions) + ')'
+
+        # 组合条件：FTS5 匹配 OR LIKE 匹配
+        all_conditions = [f'({fts_clause} OR {like_clause})']
+        all_params = fts_params + like_params
+
+        if doc_id:
+            all_conditions.append('c.doc_id = ?')
+            all_params.append(doc_id)
+
+        where_clause = ' AND '.join(all_conditions)
+
+        # 排序：FTS5 精确匹配优先
+        order_expr = f'''
+            CASE WHEN {fts_clause} THEN 0 ELSE 1 END,
+            LENGTH(c.content) ASC,
+            c.sort_order, c.id
+        '''
+        order_params = list(fts_params)
+    else:
+        where_clause = '1=1'
+        all_params = [doc_id] if doc_id else []
+        order_expr = 'c.sort_order, c.id'
+        order_params = []
 
     # 获取总数
     count_sql = f'SELECT COUNT(*) FROM clauses c WHERE {where_clause}'
-    total = db.execute(count_sql, params).fetchone()[0]
+    total = db.execute(count_sql, all_params).fetchone()[0]
 
     # 分页查询
     offset = (page - 1) * per_page
@@ -141,15 +170,14 @@ def search():
         FROM clauses c
         JOIN documents d ON c.doc_id = d.id
         WHERE {where_clause}
-        ORDER BY c.sort_order, c.id
+        ORDER BY {order_expr}
         LIMIT ? OFFSET ?
     '''
-    rows = db.execute(query_sql, params + [per_page, offset]).fetchall()
+    rows = db.execute(query_sql, all_params + order_params + [per_page, offset]).fetchall()
 
     results = []
     for row in rows:
         content = row['content']
-        # 高亮关键词
         if q:
             content = highlight_keywords(content, q)
         results.append({
