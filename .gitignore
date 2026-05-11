@@ -2,3 +2,9 @@ node_modules/
 .claude/
 *.log
 .DS_Store
+__pycache__/
+*.pyc
+内控管理知识库/data/knowledge.db
+内控管理知识库/data/markdown/
+内控管理知识库/pdfs/
+内控管理知识库/.claude/

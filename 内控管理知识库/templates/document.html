@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文档详情 - 内控管理知识库</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header class="header header-simple">
+        <div class="container">
+            <div class="header-top">
+                <a href="/" class="logo">内控管理知识库</a>
+                <nav class="nav">
+                    <a href="/">首页</a>
+                    <a href="/about">关于</a>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <div id="docHeader" class="doc-detail-header">
+            <div class="loading">加载中...</div>
+        </div>
+
+        <div class="doc-detail-layout">
+            <aside class="doc-sidebar" id="docSidebar">
+                <h3>条款目录</h3>
+                <div id="tocList"></div>
+            </aside>
+            <div class="doc-content-area" id="docContentArea">
+                <div id="clauseList" class="clause-list"></div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>内控管理知识库 &copy; 2026 | 仅供内部学习参考</p>
+        </div>
+    </footer>
+
+    <script>
+        const docId = {{ doc_id }};
+
+        document.addEventListener('DOMContentLoaded', function() {
+            loadDocument();
+        });
+
+        function loadDocument() {
+            fetch(`/api/documents/${docId}`)
+                .then(r => r.json())
+                .then(data => {
+                    if (data.error) {
+                        document.getElementById('docHeader').innerHTML = '<p class="error">文档未找到</p>';
+                        return;
+                    }
+                    const doc = data.document;
+                    document.title = `${doc.title} - 内控管理知识库`;
+
+                    // 文档头
+                    document.getElementById('docHeader').innerHTML = `
+                        <h1 class="doc-title-lg">${doc.title}</h1>
+                        <div class="doc-info-grid">
+                            ${doc.doc_number ? `<div class="info-item"><span class="info-label">文号</span><span>${doc.doc_number}</span></div>` : ''}
+                            ${doc.issuer ? `<div class="info-item"><span class="info-label">发布机构</span><span>${doc.issuer}</span></div>` : ''}
+                            ${doc.publish_date ? `<div class="info-item"><span class="info-label">发布日期</span><span>${doc.publish_date}</span></div>` : ''}
+                            ${doc.category ? `<div class="info-item"><span class="info-label">分类</span><span>${doc.category}</span></div>` : ''}
+                        </div>
+                        <div class="doc-header-actions">
+                            <button onclick="toggleContentView()" class="btn-outline" id="viewToggleBtn">查看全文</button>
+                        </div>
+                    `;
+
+                    // 条款列表
+                    const clauses = data.clauses || [];
+                    const listEl = document.getElementById('clauseList');
+                    const tocEl = document.getElementById('tocList');
+
+                    if (clauses.length === 0) {
+                        listEl.innerHTML = '<div class="empty-state"><p>暂无条款数据</p></div>';
+                        return;
+                    }
+
+                    listEl.innerHTML = clauses.map(c => `
+                        <div class="clause-block" id="clause-${c.id}">
+                            <div class="clause-block-header">
+                                ${c.clause_number ? `<span class="clause-num-badge">${c.clause_number}</span>` : ''}
+                                ${c.clause_title ? `<span class="clause-block-title">${c.clause_title}</span>` : ''}
+                            </div>
+                            <div class="clause-block-content">${c.content}</div>
+                            ${c.interpretation ? `<div class="clause-block-interp"><strong>【法条释义】</strong>${c.interpretation}</div>` : ''}
+                        </div>
+                    `).join('');
+
+                    // 目录
+                    tocEl.innerHTML = clauses.map((c, i) => `
+                        <a href="#clause-${c.id}" class="toc-item">
+                            ${c.clause_number || `第${i+1}条`}
+                            ${c.clause_title ? ' ' + c.clause_title : ''}
+                        </a>
+                    `).join('');
+
+                    // 简版内容标记
+                    window._clausesText = clauses.map(c => c.content).join('\n\n');
+                });
+        }
+
+        let showingFullContent = false;
+        function toggleContentView() {
+            const btn = document.getElementById('viewToggleBtn');
+            if (!showingFullContent) {
+                // 尝试加载全文
+                fetch(`/api/documents/${docId}/content`)
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.content) {
+                            document.getElementById('clauseList').innerHTML =
+                                `<div class="full-content">${data.content.replace(/\n/g, '<br>')}</div>`;
+                            showingFullContent = true;
+                            btn.textContent = '查看条款';
+                        }
+                    });
+            } else {
+                loadDocument();
+                showingFullContent = false;
+                btn.textContent = '查看全文';
+            }
+        }
+    </script>
+</body>
+</html>

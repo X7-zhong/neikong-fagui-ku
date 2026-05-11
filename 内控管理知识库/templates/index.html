@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>内控管理知识库</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="header-top">
+                <h1 class="logo">内控管理知识库</h1>
+                <nav class="nav">
+                    <a href="/" class="active">首页</a>
+                    <a href="/about">关于</a>
+                </nav>
+            </div>
+            <div class="hero">
+                <p class="hero-subtitle">企业内部控制法规全文检索系统</p>
+                <div class="search-box">
+                    <input type="text" id="searchInput" placeholder="请输入检索关键词，如"内部控制基本规范""独立性""信息披露"..." autofocus>
+                    <button id="searchBtn" onclick="doSearch()">检索</button>
+                </div>
+                <div class="search-hints">
+                    <span>热门检索：</span>
+                    <a href="#" onclick="quickSearch('内部控制')">内部控制</a>
+                    <a href="#" onclick="quickSearch('信息披露')">信息披露</a>
+                    <a href="#" onclick="quickSearch('风险评估')">风险评估</a>
+                    <a href="#" onclick="quickSearch('独立董事')">独立董事</a>
+                    <a href="#" onclick="quickSearch('关联交易')">关联交易</a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- 检索结果 -->
+        <section id="resultsSection" class="results-section" style="display:none;">
+            <div class="results-header">
+                <h2>检索结果 <span id="resultCount" class="count-badge"></span></h2>
+                <div class="results-meta">
+                    <span id="resultSummary"></span>
+                    <button class="btn-back" onclick="clearSearch()">返回浏览</button>
+                </div>
+            </div>
+            <div id="resultsList" class="results-list"></div>
+            <div id="pagination" class="pagination"></div>
+        </section>
+
+        <!-- 文档浏览 -->
+        <section id="browseSection">
+            <div class="section-tabs">
+                <div class="tabs">
+                    <button class="tab active" data-category="" onclick="filterByCategory('')">全部文档</button>
+                </div>
+                <div class="filter-bar">
+                    <input type="text" id="filterInput" placeholder="筛选文档..." oninput="filterDocuments()">
+                </div>
+            </div>
+            <div id="documentGrid" class="document-grid"></div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>内控管理知识库 &copy; 2026 | 仅供内部学习参考</p>
+        </div>
+    </footer>
+
+    <script>
+        // ---------- 全局状态 ----------
+        let allDocuments = [];
+        let categories = [];
+        let currentCategory = '';
+        let currentPage = 1;
+
+        // ---------- 初始化 ----------
+        document.addEventListener('DOMContentLoaded', function() {
+            loadDocuments();
+            loadCategories();
+            // 回车搜索
+            document.getElementById('searchInput').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') doSearch();
+            });
+        });
+
+        // ---------- 加载分类 ----------
+        function loadCategories() {
+            fetch('/api/categories')
+                .then(r => r.json())
+                .then(data => {
+                    categories = data.categories || [];
+                    const tabsEl = document.querySelector('.tabs');
+                    categories.forEach(cat => {
+                        const btn = document.createElement('button');
+                        btn.className = 'tab';
+                        btn.dataset.category = cat.category;
+                        btn.textContent = `${cat.category}（${cat.count}）`;
+                        btn.onclick = function() { filterByCategory(cat.category); };
+                        tabsEl.appendChild(btn);
+                    });
+                });
+        }
+
+        // ---------- 加载文档 ----------
+        function loadDocuments() {
+            fetch('/api/documents')
+                .then(r => r.json())
+                .then(data => {
+                    allDocuments = data.documents || [];
+                    renderDocuments(allDocuments);
+                });
+        }
+
+        function renderDocuments(docs) {
+            const grid = document.getElementById('documentGrid');
+            if (docs.length === 0) {
+                grid.innerHTML = '<div class="empty-state"><p>暂无文档</p></div>';
+                return;
+            }
+            grid.innerHTML = docs.map(doc => `
+                <a href="/document/${doc.id}" class="doc-card">
+                    <div class="doc-card-header">
+                        <span class="doc-category">${doc.category || '未分类'}</span>
+                    </div>
+                    <h3 class="doc-title">${doc.title}</h3>
+                    <div class="doc-meta">
+                        ${doc.doc_number ? `<span class="meta-item">文号：${doc.doc_number}</span>` : ''}
+                        ${doc.issuer ? `<span class="meta-item">发布机构：${doc.issuer}</span>` : ''}
+                        ${doc.publish_date ? `<span class="meta-item">发布日期：${doc.publish_date}</span>` : ''}
+                    </div>
+                </a>
+            `).join('');
+        }
+
+        function filterDocuments() {
+            const keyword = document.getElementById('filterInput').value.trim();
+            let filtered = allDocuments;
+            if (keyword) {
+                filtered = allDocuments.filter(d =>
+                    d.title.includes(keyword) ||
+                    d.doc_number.includes(keyword) ||
+                    d.issuer.includes(keyword)
+                );
+            }
+            if (currentCategory) {
+                filtered = filtered.filter(d => d.category === currentCategory);
+            }
+            renderDocuments(filtered);
+        }
+
+        function filterByCategory(category) {
+            currentCategory = category;
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            const target = document.querySelector(`.tab[data-category="${category}"]`);
+            if (target) target.classList.add('active');
+            filterDocuments();
+        }
+
+        // ---------- 检索功能 ----------
+        function doSearch() {
+            const q = document.getElementById('searchInput').value.trim();
+            if (!q) return;
+            currentPage = 1;
+            performSearch(q, currentPage);
+        }
+
+        function quickSearch(keyword) {
+            document.getElementById('searchInput').value = keyword;
+            doSearch();
+        }
+
+        function performSearch(q, page) {
+            const resultsSection = document.getElementById('resultsSection');
+            const browseSection = document.getElementById('browseSection');
+            const resultsList = document.getElementById('resultsList');
+            const pagination = document.getElementById('pagination');
+
+            // 显示结果区域
+            resultsSection.style.display = 'block';
+            browseSection.style.display = 'none';
+            resultsList.innerHTML = '<div class="loading">检索中...</div>';
+
+            fetch(`/api/search?q=${encodeURIComponent(q)}&page=${page}&per_page=20`)
+                .then(r => r.json())
+                .then(data => {
+                    const results = data.results || [];
+                    document.getElementById('resultCount').textContent = `共 ${data.total} 条结果`;
+                    document.getElementById('resultSummary').textContent =
+                        `关键词"${q}" 第 ${data.page}/${data.pages} 页`;
+
+                    if (results.length === 0) {
+                        resultsList.innerHTML = '<div class="empty-state"><p>未找到相关结果，请尝试其他关键词</p></div>';
+                        pagination.innerHTML = '';
+                        return;
+                    }
+
+                    // 按文档分组显示
+                    let currentDocId = null;
+                    let html = '';
+                    results.forEach(r => {
+                        if (r.doc_id !== currentDocId) {
+                            currentDocId = r.doc_id;
+                            html += `<div class="result-doc-header">
+                                <a href="/document/${r.doc_id}" class="result-doc-title">${r.doc_title}</a>
+                                <span class="result-doc-meta">
+                                    ${r.doc_number ? r.doc_number + ' | ' : ''}
+                                    ${r.issuer || ''} ${r.publish_date ? '| ' + r.publish_date : ''}
+                                </span>
+                            </div>`;
+                        }
+                        html += `<div class="result-item">
+                            ${r.clause_number ? `<span class="clause-num">${r.clause_number}</span>` : ''}
+                            ${r.clause_title ? `<span class="clause-title">${r.clause_title}</span>` : ''}
+                            <div class="clause-content">${r.content}</div>
+                            ${r.interpretation ? `<div class="clause-interp"><strong>释义：</strong>${r.interpretation}</div>` : ''}
+                        </div>`;
+                    });
+                    resultsList.innerHTML = html;
+
+                    // 分页
+                    if (data.pages > 1) {
+                        let pagesHtml = '';
+                        for (let i = 1; i <= data.pages; i++) {
+                            if (i === page) {
+                                pagesHtml += `<span class="page-num active">${i}</span>`;
+                            } else {
+                                pagesHtml += `<a href="#" class="page-num" onclick="performSearch('${q}', ${i}); return false;">${i}</a>`;
+                            }
+                        }
+                        pagination.innerHTML = pagesHtml;
+                    } else {
+                        pagination.innerHTML = '';
+                    }
+                })
+                .catch(err => {
+                    resultsList.innerHTML = '<div class="empty-state"><p>检索出错，请稍后重试</p></div>';
+                });
+        }
+
+        function clearSearch() {
+            document.getElementById('resultsSection').style.display = 'none';
+            document.getElementById('browseSection').style.display = 'block';
+            document.getElementById('pagination').innerHTML = '';
+            document.getElementById('searchInput').value = '';
+        }
+    </script>
+</body>
+</html>

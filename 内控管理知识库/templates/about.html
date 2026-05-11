@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>关于 - 内控管理知识库</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header class="header header-simple">
+        <div class="container">
+            <div class="header-top">
+                <a href="/" class="logo">内控管理知识库</a>
+                <nav class="nav">
+                    <a href="/">首页</a>
+                    <a href="/about" class="active">关于</a>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="container page-about">
+        <h1>关于内控管理知识库</h1>
+
+        <section class="about-section">
+            <h2>项目说明</h2>
+            <p>本知识库旨在为企业内部控制管理提供便捷的法规检索和学习工具，收录了包括《企业内部控制基本规范》及配套应用指引、评价指引、审计指引等核心法规文件，以及公司法、证券法、会计法等相关法律法规。</p>
+        </section>
+
+        <section class="about-section">
+            <h2>文件清单</h2>
+            <div id="docList" class="about-doc-list"></div>
+        </section>
+
+        <section class="about-section">
+            <h2>使用说明</h2>
+            <ul>
+                <li><strong>全文检索</strong>：在首页搜索框输入关键词，系统将在所有法规条款中进行全文检索</li>
+                <li><strong>分类浏览</strong>：按分类标签筛选文档</li>
+                <li><strong>文档查看</strong>：点击文档卡片进入详情页，可查看完整条款内容</li>
+                <li><strong>条款高亮</strong>：检索结果中关键词将以蓝色高亮显示</li>
+            </ul>
+        </section>
+
+        <section class="about-section">
+            <h2>免责声明</h2>
+            <p>本知识库内容仅供内部学习参考，所有法规文本请以官方发布版本为准。</p>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>内控管理知识库 &copy; 2026 | 仅供内部学习参考</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            fetch('/api/documents')
+                .then(r => r.json())
+                .then(data => {
+                    const docs = data.documents || [];
+                    const listEl = document.getElementById('docList');
+                    if (docs.length === 0) {
+                        listEl.innerHTML = '<p>暂无数据</p>';
+                        return;
+                    }
+                    const grouped = {};
+                    docs.forEach(d => {
+                        const cat = d.category || '未分类';
+                        if (!grouped[cat]) grouped[cat] = [];
+                        grouped[cat].push(d);
+                    });
+                    let html = '';
+                    for (const [cat, items] of Object.entries(grouped)) {
+                        html += `<h3>${cat}（${items.length}）</h3><ul>`;
+                        items.forEach(d => {
+                            html += `<li><a href="/document/${d.id}">${d.title}</a>
+                                ${d.doc_number ? `（${d.doc_number}）` : ''}
+                                ${d.issuer ? `— ${d.issuer}` : ''}
+                                ${d.publish_date ? `— ${d.publish_date}` : ''}
+                            </li>`;
+                        });
+                        html += '</ul>';
+                    }
+                    listEl.innerHTML = html;
+                });
+        });
+    </script>
+</body>
+</html>
