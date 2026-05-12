@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 echo ========================================
-echo    内控管理知识库 - 启动程序
+echo    内控法规知识库 - 启动程序
 echo ========================================
 echo.
 
@@ -23,7 +23,7 @@ if not exist "data\knowledge.db" (
 )
 
 :: 启动应用
-echo [启动] 内控管理知识库...
+echo [启动] 正在启动...
 echo.
 echo 打开浏览器访问: http://localhost:5000
 echo.

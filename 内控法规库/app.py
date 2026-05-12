@@ -9,11 +9,14 @@ import hashlib
 from datetime import datetime
 from flask import Flask, g, request, jsonify, render_template, send_from_directory
 
+# 使用绝对路径，避免 Flask debug 重载器因 Unicode 目录名打开数据库失败
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 app = Flask(__name__)
 app.config.from_mapping(
-    DATABASE=os.path.join(app.root_path, 'data', 'knowledge.db'),
-    PDF_FOLDER=os.path.join(app.root_path, 'pdfs'),
-    DATA_FOLDER=os.path.join(app.root_path, 'data'),
+    DATABASE=os.path.join(_BASE_DIR, 'data', 'knowledge.db'),
+    PDF_FOLDER=os.path.join(_BASE_DIR, 'pdfs'),
+    DATA_FOLDER=os.path.join(_BASE_DIR, 'data'),
 )
 
 # ---------- 数据库操作 ----------
@@ -289,6 +292,23 @@ def document_page(doc_id):
 def about():
     return render_template('about.html')
 
+@app.route('/api/stats')
+def get_stats():
+    """获取知识库统计数据（用于情况汇总页）"""
+    db = get_db()
+    doc_count = db.execute('SELECT COUNT(*) FROM documents').fetchone()[0]
+    clause_count = db.execute('SELECT COUNT(*) FROM clauses').fetchone()[0]
+    cat_rows = db.execute('''
+        SELECT category, COUNT(*) as count FROM documents
+        WHERE category != '' GROUP BY category ORDER BY count DESC
+    ''').fetchall()
+    return jsonify({
+        'total_documents': doc_count,
+        'total_clauses': clause_count,
+        'total_categories': len(cat_rows),
+        'categories': [dict(r) for r in cat_rows],
+    })
+
 # ---------- 工具函数 ----------
 
 def highlight_keywords(text, keywords):
@@ -397,4 +417,4 @@ with app.app_context():
     init_db()
 
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    app.run(debug=False, host='0.0.0.0', port=5000)

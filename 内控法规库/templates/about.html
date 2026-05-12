@@ -3,8 +3,147 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>关于 - 内控管理知识库</title>
+    <title>情况汇总 - 内控管理知识库</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        /* 情况汇总页专属样式 */
+        .page-header { margin-bottom: 28px; }
+        .page-header h1 { font-size: 26px; margin-bottom: 8px; }
+        .page-header p { font-size: 14px; color: var(--text-secondary); }
+
+        /* 统计卡片 */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+        .stat-card {
+            background: var(--bg-white);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            text-align: center;
+            transition: all 0.25s;
+        }
+        .stat-card:hover {
+            border-color: var(--primary);
+            box-shadow: var(--shadow-md);
+            transform: translateY(-2px);
+        }
+        .stat-card .stat-value {
+            font-size: 36px;
+            font-weight: 700;
+            color: var(--primary);
+            line-height: 1.2;
+        }
+        .stat-card .stat-label {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-top: 8px;
+        }
+        .stat-card .stat-icon {
+            font-size: 28px;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        /* 分类概览 */
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            padding-left: 12px;
+            border-left: 3px solid var(--primary);
+        }
+        .category-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 12px;
+            margin-bottom: 32px;
+        }
+        .category-card {
+            background: var(--bg-white);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 16px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .category-card:hover {
+            border-color: var(--primary);
+            box-shadow: var(--shadow-sm);
+        }
+        .category-card .cat-name {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+        .category-card .cat-count {
+            font-size: 13px;
+            padding: 2px 12px;
+            background: var(--primary-light);
+            color: var(--primary);
+            border-radius: 12px;
+            font-weight: 500;
+        }
+        .category-card .cat-docs {
+            font-size: 12px;
+            color: var(--text-light);
+            margin-top: 4px;
+        }
+
+        /* 文档清单 */
+        .doc-list-section { margin-bottom: 32px; }
+        .doc-group { margin-bottom: 24px; }
+        .doc-group h3 {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--primary-dark);
+            margin-bottom: 10px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid var(--border);
+        }
+        .doc-group h3 .group-count {
+            font-size: 12px;
+            color: var(--text-light);
+            font-weight: 400;
+            margin-left: 8px;
+        }
+        .doc-group ul {
+            list-style: none;
+            padding: 0;
+        }
+        .doc-group li {
+            padding: 8px 12px;
+            font-size: 14px;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background 0.15s;
+        }
+        .doc-group li:hover {
+            background: var(--primary-light);
+        }
+        .doc-group li a {
+            color: var(--text-primary);
+            text-decoration: none;
+            flex: 1;
+        }
+        .doc-group li a:hover {
+            color: var(--primary);
+        }
+        .doc-meta-info {
+            font-size: 12px;
+            color: var(--text-light);
+            margin-left: 12px;
+            white-space: nowrap;
+        }
+    </style>
 </head>
 <body>
     <header class="header header-simple">
@@ -13,39 +152,34 @@
                 <a href="/" class="logo">内控管理知识库</a>
                 <nav class="nav">
                     <a href="/">首页</a>
-                    <a href="/about" class="active">关于</a>
+                    <a href="/about" class="active">情况汇总</a>
                 </nav>
             </div>
         </div>
     </header>
 
-    <main class="container page-about">
-        <h1>关于内控管理知识库</h1>
+    <main class="container">
+        <div class="page-header">
+            <h1>知识库情况汇总</h1>
+            <p>内控法规知识库全景概览 — 收录法规文档总数、条款数量与分类统计</p>
+        </div>
 
-        <section class="about-section">
-            <h2>项目说明</h2>
-            <p>本知识库旨在为企业内部控制管理提供便捷的法规检索和学习工具，收录了包括《企业内部控制基本规范》及配套应用指引、评价指引、审计指引等核心法规文件，以及公司法、证券法、会计法等相关法律法规。</p>
-        </section>
+        <!-- 统计卡片 -->
+        <div class="stats-grid" id="statsGrid">
+            <div class="stat-card"><div class="loading">加载中...</div></div>
+        </div>
 
-        <section class="about-section">
-            <h2>文件清单</h2>
-            <div id="docList" class="about-doc-list"></div>
-        </section>
+        <!-- 分类概览 -->
+        <h2 class="section-title">分类概览</h2>
+        <div class="category-grid" id="categoryGrid">
+            <div class="loading">加载中...</div>
+        </div>
 
-        <section class="about-section">
-            <h2>使用说明</h2>
-            <ul>
-                <li><strong>全文检索</strong>：在首页搜索框输入关键词，系统将在所有法规条款中进行全文检索</li>
-                <li><strong>分类浏览</strong>：按分类标签筛选文档</li>
-                <li><strong>文档查看</strong>：点击文档卡片进入详情页，可查看完整条款内容</li>
-                <li><strong>条款高亮</strong>：检索结果中关键词将以蓝色高亮显示</li>
-            </ul>
-        </section>
-
-        <section class="about-section">
-            <h2>免责声明</h2>
-            <p>本知识库内容仅供内部学习参考，所有法规文本请以官方发布版本为准。</p>
-        </section>
+        <!-- 文档清单 -->
+        <h2 class="section-title">完整文档清单</h2>
+        <div class="doc-list-section" id="docList">
+            <div class="loading">加载中...</div>
+        </div>
     </main>
 
     <footer class="footer">
@@ -56,13 +190,75 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            fetch('/api/documents')
+            loadStats();
+            loadCategoryBreakdown();
+            loadDocumentList();
+        });
+
+        function loadStats() {
+            fetch('/api/stats')
+                .then(r => r.json())
+                .then(data => {
+                    const grid = document.getElementById('statsGrid');
+                    grid.innerHTML = `
+                        <div class="stat-card">
+                            <span class="stat-icon">📄</span>
+                            <div class="stat-value">${data.total_documents}</div>
+                            <div class="stat-label">法规文档</div>
+                        </div>
+                        <div class="stat-card">
+                            <span class="stat-icon">📋</span>
+                            <div class="stat-value">${data.total_clauses}</div>
+                            <div class="stat-label">法律条款</div>
+                        </div>
+                        <div class="stat-card">
+                            <span class="stat-icon">📂</span>
+                            <div class="stat-value">${data.total_categories}</div>
+                            <div class="stat-label">文档分类</div>
+                        </div>
+                        <div class="stat-card">
+                            <span class="stat-icon">⚖️</span>
+                            <div class="stat-value">${Math.round(data.total_clauses / data.total_documents)}</div>
+                            <div class="stat-label">平均每篇条款数</div>
+                        </div>
+                    `;
+                })
+                .catch(() => {
+                    document.getElementById('statsGrid').innerHTML =
+                        '<div class="empty-state"><p>加载统计数据失败</p></div>';
+                });
+        }
+
+        function loadCategoryBreakdown() {
+            fetch('/api/categories')
+                .then(r => r.json())
+                .then(data => {
+                    const cats = data.categories || [];
+                    const grid = document.getElementById('categoryGrid');
+                    if (cats.length === 0) {
+                        grid.innerHTML = '<div class="empty-state"><p>暂无分类</p></div>';
+                        return;
+                    }
+                    grid.innerHTML = cats.map(c => `
+                        <div class="category-card" onclick="window.location.href='/?category=${encodeURIComponent(c.category)}'">
+                            <div>
+                                <div class="cat-name">${c.category}</div>
+                                <div class="cat-docs">${c.count} 篇文档</div>
+                            </div>
+                            <span class="cat-count">${c.count}</span>
+                        </div>
+                    `).join('');
+                });
+        }
+
+        function loadDocumentList() {
+            fetch('/api/documents?per_page=100')
                 .then(r => r.json())
                 .then(data => {
                     const docs = data.documents || [];
                     const listEl = document.getElementById('docList');
                     if (docs.length === 0) {
-                        listEl.innerHTML = '<p>暂无数据</p>';
+                        listEl.innerHTML = '<div class="empty-state"><p>暂无文档</p></div>';
                         return;
                     }
                     const grouped = {};
@@ -73,19 +269,24 @@
                     });
                     let html = '';
                     for (const [cat, items] of Object.entries(grouped)) {
-                        html += `<h3>${cat}（${items.length}）</h3><ul>`;
+                        html += `<div class="doc-group">
+                            <h3>${cat} <span class="group-count">共 ${items.length} 篇</span></h3>
+                            <ul>`;
                         items.forEach(d => {
-                            html += `<li><a href="/document/${d.id}">${d.title}</a>
-                                ${d.doc_number ? `（${d.doc_number}）` : ''}
-                                ${d.issuer ? `— ${d.issuer}` : ''}
-                                ${d.publish_date ? `— ${d.publish_date}` : ''}
+                            const meta = [];
+                            if (d.doc_number) meta.push(d.doc_number);
+                            if (d.issuer) meta.push(d.issuer);
+                            if (d.publish_date) meta.push(d.publish_date);
+                            html += `<li>
+                                <a href="/document/${d.id}">${d.title}</a>
+                                ${meta.length ? `<span class="doc-meta-info">${meta.join(' · ')}</span>` : ''}
                             </li>`;
                         });
-                        html += '</ul>';
+                        html += '</ul></div>';
                     }
                     listEl.innerHTML = html;
                 });
-        });
+        }
     </script>
 </body>
 </html>
